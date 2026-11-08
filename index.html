@@ -2866,6 +2866,13 @@
             updateDiffCalcDisplay();
           }
         });
+
+        if (input.id === 'input-amount') {
+          input.addEventListener('focus', function() {
+            const el = this;
+            setTimeout(() => { try { el.select(); } catch (err) {} }, 0);
+          });
+        }
       });
     }
 
@@ -3884,7 +3891,18 @@
 
     window.resetHistoryForm = function() {
       document.getElementById('edit-history-index').value = '-1';
-      document.getElementById('input-amount').value = '';
+      // 登録を楽にするため、前回(直近)の登録金額を自動で反映しておく
+      let prefillAmount = '';
+      const prefillItem = activeItemKey ? appData[activeItemKey] : null;
+      if (prefillItem) {
+        const lastAmt = (prefillItem.history && prefillItem.history.length > 0)
+          ? prefillItem.history[0].amount
+          : prefillItem.current;
+        if (typeof lastAmt === 'number' && !isNaN(lastAmt)) {
+          prefillAmount = formatNumberWithCommas(lastAmt);
+        }
+      }
+      document.getElementById('input-amount').value = prefillAmount;
       document.getElementById('input-investment').value = '0';
       document.getElementById('input-reason-type').value = '収益';
       document.getElementById('input-date').value = getTodayDateStr();
