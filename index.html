@@ -7,6 +7,7 @@
   
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
   <!-- Chart.js Datalabels Plugin (그래프 숫자 표시용) -->
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
   <!-- FontAwesome Icons -->
@@ -304,6 +305,72 @@
     .diff-badge.plus { background: #e8f8f0; color: var(--accent-green); }
     .diff-badge.minus { background: #fdeaea; color: var(--accent-red); }
     .diff-badge.zero { background: #f0f3f8; color: var(--text-sub); }
+
+    .splitter-v { cursor: col-resize; background: transparent; border-radius: 3px; min-height: 0; }
+    .splitter-v:hover, .splitter-v.dragging { background: #93c5fd; }
+    .splitter-h { height: 6px; flex: 0 0 6px; cursor: row-resize; background: transparent; border-radius: 3px; }
+    .splitter-h:hover, .splitter-h.dragging { background: #93c5fd; }
+    @media (max-width: 1144px) { .splitter-v, .splitter-h { display: none; } }
+    .tile-strip { margin-top: 6px; background: rgba(255,255,255,0.92); border: 1px solid #93c5fd; border-radius: 7px; padding: 4px 8px; font-size: 0.72rem; font-weight: bold; color: var(--text-main); display: flex; gap: 6px; align-items: center; }
+    .tile-strip-month { color: var(--primary-color); font-size: 0.66rem; }
+
+    /* ===== 分析・週次レビュー / 資産1億ロードマップ (追加機能) ===== */
+    .goal-strip {
+      background: var(--panel-bg);
+      border-radius: 10px;
+      box-shadow: var(--panel-shadow);
+      border: var(--panel-border);
+      padding: 8px 14px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .goal-strip-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+    .goal-strip-title { font-size: 0.82rem; font-weight: bold; color: var(--primary-dark); }
+    .goal-strip-nums { font-size: 0.78rem; color: var(--text-sub); }
+    .goal-strip-nums strong { color: var(--text-main); }
+    .goal-strip-pct { font-size: 1.05rem; font-weight: 800; color: var(--primary-color); }
+    .goal-bar-outer { position: relative; height: 16px; background: #e2e8f0; border-radius: 8px; }
+    .goal-bar-inner { height: 100%; background: linear-gradient(90deg, var(--primary-color), #60a5fa); border-radius: 8px; min-width: 14px; transition: width 0.4s; }
+    .goal-marker { position: absolute; top: -3px; width: 2px; height: 22px; background: #94a3b8; }
+    .goal-marker-label { position: absolute; top: 20px; transform: translateX(-50%); font-size: 0.62rem; color: var(--text-sub); white-space: nowrap; }
+    .analysis-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 900px) { .analysis-grid { grid-template-columns: 1fr; } }
+    .analysis-card {
+      background: #ffffff; border-radius: 10px; padding: 10px 12px;
+      box-shadow: 0 2px 6px rgba(30,41,59,0.06); border: 1px solid #e8eef6; margin-bottom: 12px;
+    }
+    .alloc-toggle-btn { padding: 3px 10px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 20px; font-size: 0.72rem; font-weight: bold; color: var(--text-sub); cursor: pointer; }
+    .alloc-toggle-btn.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+    .alloc-legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; padding: 2px 0; }
+    #alloc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+    .alloc-legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .alloc-cat-row { margin-bottom: 10px; }
+    .alloc-cat-head { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 3px; }
+    .alloc-cat-outer { height: 14px; background: #e2e8f0; border-radius: 7px; }
+    .alloc-cat-inner { height: 100%; border-radius: 7px; }
+    .milestone-chip { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: bold; background: #f0f3f8; color: var(--text-sub); margin: 0 4px 6px 0; }
+    .milestone-chip.done { background: #e8f8f0; color: var(--accent-green); }
+    .milestone-chip.next { background: #eef5ff; color: var(--primary-dark); border: 1px solid var(--primary-color); }
+    .review-base-date { font-size: 0.66rem; color: var(--text-sub); white-space: nowrap; }
+    #dashboard-goal-strip { flex-shrink: 0; }
+    #dashboard-goal-strip .goal-strip { margin: 8px 0 0 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card { background: #ffffff; border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 6px rgba(30,41,59,0.06); border: 1px solid #e8eef6; }
+    .kpi-label { font-size: 0.74rem; font-weight: bold; color: var(--text-sub); margin-bottom: 4px; }
+    .kpi-value { font-size: 1.35rem; font-weight: 800; color: var(--primary-dark); line-height: 1.25; }
+    .kpi-sub { font-size: 0.76rem; color: var(--text-sub); margin-top: 5px; line-height: 1.6; }
+    .kpi-mini-bar { height: 10px; background: #e2e8f0; border-radius: 5px; margin-top: 7px; }
+    .kpi-mini-bar-inner { height: 100%; background: linear-gradient(90deg, var(--primary-color), #60a5fa); border-radius: 5px; min-width: 10px; }
+    .mover-row { display: grid; grid-template-columns: 118px 1fr 128px; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.78rem; }
+    .mover-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mover-track { position: relative; height: 14px; background: #f1f5f9; border-radius: 7px; }
+    .mover-track::after { content: ''; position: absolute; left: 50%; top: 0; width: 1px; height: 100%; background: #cbd5e1; }
+    .mover-bar { position: absolute; top: 2px; height: 10px; border-radius: 5px; }
+    .mover-val { text-align: right; }
+    table.data-table.analysis-table tbody tr:nth-child(even) { background: #f8fafc; }
+    table.data-table.analysis-table th, table.data-table.analysis-table td { padding: 5px 8px; font-size: 0.78rem; }
 
     .view-section { display: none; width: 100%; height: calc(100vh - 76px); overflow: hidden; }
     .view-section.active { display: flex; flex-direction: column; }
@@ -1142,6 +1209,10 @@
       <span><i class="fa-solid fa-gauge-high"></i> <span data-i18n="nav_dashboard">ダッシュボード</span></span>
     </div>
 
+    <div class="nav-item" id="menu-analysis" onclick="switchNav('analysis')">
+      <span><i class="fa-solid fa-magnifying-glass-chart"></i> 分析・週次レビュー</span>
+    </div>
+
     <div class="nav-item" id="menu-all-assets" onclick="switchNav('all-assets')">
       <span><i class="fa-solid fa-chart-pie"></i> 全資産</span>
     </div>
@@ -1237,15 +1308,16 @@
 
     <!-- 1. ダッシュボードビュー -->
     <section id="view-dashboard" class="view-section active">
-      <div class="dashboard-grid">
+      <div class="dashboard-grid" style="grid-template-columns: 1.3fr 6px 1.3fr 6px 1fr;">
         <div class="dashboard-column">
-          <div class="card" style="max-height: fit-content; flex-shrink: 0;">
+          <div class="card" id="dash-card-summary" style="max-height: fit-content; flex-shrink: 0;">
             <div class="card-title">
               <span>全資産 (サマリー)</span>
               <button onclick="toggleSummaryMask()" style="font-size:0.65rem; padding:2px 6px; cursor:pointer; border:1px solid #cbd5e1; background:#f8fafc; border-radius:4px; font-weight:bold; color:var(--text-sub);">非公開切替</button>
             </div>
             <div class="asset-list-mini" id="dashboard-asset-list"></div>
           </div>
+          <div class="splitter-h" id="split-summary-trend" title="ドラッグで高さ調整（ダブルクリックでリセット）"></div>
           <div class="card" style="flex: 1; min-height: 250px;">
             <div class="card-title">
               <span>全資産の推移 (総資産)</span>
@@ -1264,30 +1336,36 @@
             </div>
           </div>
         </div>
+        <div class="splitter-v" id="split-col-1" title="ドラッグで幅調整（ダブルクリックでリセット）"></div>
 
         <div class="dashboard-column" style="grid-row: span 1; height: 100%;">
           <div class="card" style="flex: 1; min-height: 0;">
             <div class="card-title">
               <span>積立投資</span>
-              <div id="tsumitate-filter-container" style="width: 140px;"></div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <div id="tsumitate-filter-container" style="width: 140px;"></div>
+                <button onclick="downloadCardsImage()" style="font-size:0.65rem; padding:2px 8px; cursor:pointer; border:1px solid #2563eb; background:#2563eb; border-radius:4px; font-weight:bold; color:#fff; white-space:nowrap;"><i class="fa-solid fa-download"></i> 16カード画像 (1280×670)</button>
+              </div>
             </div>
             <div class="grid-large-tsumitate" id="dashboard-tsumitate-grid"></div>
           </div>
         </div>
+        <div class="splitter-v" id="split-col-2" title="ドラッグで幅調整（ダブルクリックでリセット）"></div>
 
         <div class="dashboard-column">
-          <div class="card">
+          <div class="card" id="dash-card-sidejob">
             <div class="card-title">副業状況 (今月の評価残高)</div>
             <div class="grid-2col" id="dashboard-sidejob-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 2px;"></div>
-            <div class="chart-box" style="height: 196px;"><canvas id="sideJobBarChart"></canvas></div>
           </div>
-          <div class="card">
+          <div class="splitter-h" id="split-sidejob-bank" title="ドラッグで高さ調整（ダブルクリックでリセット）"></div>
+          <div class="card" id="dash-card-bank">
             <div class="card-title">
               銀行預金
               <button onclick="toggleBankMask()" style="font-size:0.65rem; padding:2px 6px; cursor:pointer;">非公開切替</button>
             </div>
             <div class="grid-2col" id="dashboard-bank-grid" style="grid-template-columns: 1fr;"></div>
           </div>
+          <div class="splitter-h" id="split-bank-memo" title="ドラッグで高さ調整（ダブルクリックでリセット）"></div>
 
           <div class="memo-card">
             <div class="card-title" style="color: #854d0e; border-bottom-color: rgba(217, 119, 6, 0.2); margin-bottom: 2px;">
@@ -1304,6 +1382,7 @@
           </div>
         </div>
       </div>
+      <div id="dashboard-goal-strip"></div>
     </section>
 
     <!-- 2. 「全資産」詳細比較ビュー -->
@@ -1334,6 +1413,71 @@
             </thead>
             <tbody id="all-assets-table-body"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2-1b. 「分析・週次レビュー」ビュー (追加機能) -->
+    <section id="view-analysis" class="view-section">
+      <div class="detail-container">
+        <div class="card-title" style="font-size: 1rem; color: var(--primary-color);">
+          <span><i class="fa-solid fa-magnifying-glass-chart"></i> 分析・週次レビュー</span>
+          <span style="font-size: 0.74rem; color: var(--text-sub); font-weight: normal;">週次レビューとブログ作成のための要約ページ</span>
+        </div>
+
+        <div class="kpi-grid" id="analysis-kpis"></div>
+
+        <div class="analysis-grid">
+          <div class="analysis-card" style="margin-bottom: 0;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-chart-pie"></i> 資産配分</span>
+              <span>
+                <button class="alloc-toggle-btn active" id="alloc-btn-asset" onclick="switchAllocMode('asset')">資産別</button>
+                <button class="alloc-toggle-btn" id="alloc-btn-rakuten" onclick="switchAllocMode('rakuten')">楽天の内訳</button>
+              </span>
+            </div>
+              <div id="alloc-treemap" style="position: relative; height: 260px; border-radius: 8px; overflow: hidden; background: #f1f5f9;"></div>
+            <div id="alloc-legend" style="margin-top: 8px;"></div>
+            <div style="border-top: 1px solid #eef2f7; margin-top: 10px; padding-top: 10px;">
+              <div class="card-title"><span><i class="fa-solid fa-layer-group"></i> カテゴリ別</span></div>
+              <div id="alloc-category-bars"></div>
+            </div>
+          </div>
+
+          <div class="analysis-card" style="margin-bottom: 0;">
+            <div class="card-title"><span><i class="fa-solid fa-arrow-trend-up"></i> 週間変動（前週比）</span></div>
+            <div id="analysis-movers"></div>
+            <p style="font-size: 0.72rem; color: var(--text-sub); margin-top: 8px;">バーは前週比の増減額を表します（右＝増加／左＝減少）。積立を含む増減です。内訳は下の詳細表で確認できます。</p>
+          </div>
+        </div>
+
+        <div class="analysis-card" style="margin-top: 12px;">
+          <div class="card-title"><span><i class="fa-solid fa-table"></i> 詳細：前日比・前週比</span></div>
+          <div class="export-buttons">
+            <button class="btn-export" style="background:#27ae60;" onclick="copyAnalysisBlogText()"><i class="fa-solid fa-copy"></i> ブログ用テキストをコピー</button>
+            <button class="btn-export" onclick="exportTableToCSV('analysis-review-body', `週次レビュー_${new Date().toISOString().slice(0,10)}.csv`)"><i class="fa-solid fa-download"></i> CSVダウンロード</button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="data-table analysis-table">
+              <thead>
+                <tr>
+                  <th>項目名</th>
+                  <th style="text-align: right;">現在額</th>
+                  <th style="text-align: right;">前日比</th>
+                  <th style="text-align: right;">前週比</th>
+                  <th>前週の内訳（積立／収益）</th>
+                </tr>
+              </thead>
+              <tbody id="analysis-review-body"></tbody>
+            </table>
+          </div>
+          <p style="font-size: 0.72rem; color: var(--text-sub); margin-top: 6px;">※ 比較基準は「前日＝前回記録日」「前週＝7日以上前の直近の記録日」です（記録がない日は直近の記録で代用し、基準日を併記しています）。<br>※ 内訳は履歴に記録された投資額に基づきます。投資額が記録されていない積立は「収益」に含まれます。</p>
+        </div>
+
+        <div class="analysis-card">
+          <div class="card-title"><span><i class="fa-solid fa-flag-checkered"></i> 節目と積立ペース</span></div>
+          <div id="analysis-milestones"></div>
+          <div id="analysis-pace" style="font-size: 0.82rem; color: var(--text-main); line-height: 1.7;"></div>
         </div>
       </div>
     </section>
@@ -1701,21 +1845,23 @@
             
             <div class="form-group">
               <label for="input-amount" id="label-input-amount">金額</label>
-              <input type="text" inputmode="numeric" id="input-amount" class="form-control amount-input" required>
+              <input type="text" inputmode="numeric" id="input-amount" class="form-control amount-input" required oninput="updateFlowField()">
             </div>
 
             <div class="form-group" id="group-input-investment">
-              <label for="input-investment">今回の投資額</label>
-              <input type="text" inputmode="numeric" id="input-investment" class="form-control amount-input" value="0" required>
+              <label for="input-investment" id="label-input-investment">今回の投資額</label>
+              <input type="text" inputmode="numeric" id="input-investment" class="form-control amount-input" value="0" required oninput="this.dataset.touched='1'">
+              <div id="flow-hint" style="display:none; font-size:0.7rem; color:#b45309;"></div>
             </div>
 
             <div class="form-group" id="group-reason-type" style="display: none;">
               <label for="input-reason-type">区分</label>
-              <select id="input-reason-type" class="form-control" onchange="updateDiffCalcDisplay()">
-                <option value="収益">収益</option>
+              <select id="input-reason-type" class="form-control" onchange="updateDiffCalcDisplay(); updateFlowField();">
+                <option value="収益">損益（価格変動）</option>
                 <option value="入金">入金</option>
                 <option value="損失">損失</option>
                 <option value="出金">出金</option>
+                <option value="振替">振替</option>
               </select>
             </div>
 
@@ -1745,10 +1891,27 @@
           
           <div id="edit-item-card-preview" style="margin-top: 10px;"></div>
           <div id="edit-item-issue-preview" style="margin-top: 10px;"></div>
+
+          <div style="margin-top: 12px; border-top: 1px solid rgba(0,0,0,0.08); padding-top: 8px;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-image"></i> ルール画像</span>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-export" style="padding:2px 8px; font-size:0.65rem; background:#3498db;" onclick="document.getElementById('rule-image-input').click()"><i class="fa-solid fa-upload"></i> 登録・変更</button>
+                <button type="button" class="btn-export" style="padding:2px 8px; font-size:0.65rem; background:#e74c3c;" onclick="deleteRuleImage()"><i class="fa-solid fa-trash-can"></i> 削除</button>
+                <input type="file" id="rule-image-input" accept="image/*" style="display:none" onchange="handleRuleImageUpload(event)">
+              </div>
+            </div>
+            <div id="rule-image-container"></div>
+          </div>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- ルール画像 全画面表示モーダル -->
+  <div class="modal-overlay" id="rule-image-modal" onclick="closeRuleImageFullscreen()" style="z-index: 1200;">
+    <img id="rule-image-full" style="max-width: 96vw; max-height: 96vh; object-fit: contain; border-radius: 10px; cursor: zoom-out; background: #fff;">
+  </div>
 
   <!-- クイックリンク編集モーダル -->
   <div class="modal-overlay" id="quick-link-modal">
@@ -2118,7 +2281,7 @@
     let isSummaryPrivate = false;
     let selectedTrendFilter = '全体';
     let selectedTsumitateFilter = '全体';
-    let trendChart, sideJobBarChart;
+    let trendChart;
 
     let nisaHoldingsOriginal = JSON.parse(JSON.stringify(defaultNisaHoldings));
     let nisaHoldings = JSON.parse(JSON.stringify(nisaHoldingsOriginal));
@@ -3427,6 +3590,11 @@
         document.getElementById('menu-all-assets').classList.add('active');
         document.getElementById('header-view-title').textContent = '全資産 (前回比較一覧)';
         renderAllAssetsTable();
+      } else if (targetView === 'analysis') {
+        document.getElementById('view-analysis').classList.add('active');
+        document.getElementById('menu-analysis').classList.add('active');
+        document.getElementById('header-view-title').textContent = '分析・週次レビュー';
+        renderAnalysis();
       } else if (targetView === 'surplus-calc') {
         document.getElementById('view-surplus-calc').classList.add('active');
         document.getElementById('menu-surplus-calc').classList.add('active');
@@ -3487,6 +3655,423 @@
       }
       const sumProfitPct = sumCumulative !== 0 ? (sumProfit / sumCumulative) * 100 : 0;
       return { sumCumulative, sumProfit, sumProfitPct };
+    }
+
+
+    /* ===== 分析・週次レビュー (追加機能) ===== */
+    const ANALYSIS_GOAL_TARGET = 100000000;
+    const ANALYSIS_MILESTONES = [1000000, 3000000, 5000000, 10000000, 30000000, 50000000, 100000000];
+    const ALLOC_COLORS = ['#3a7bd5', '#f59e0b', '#10b981', '#ef4444', '#0ea5e9', '#8b5cf6', '#f97316', '#14b8a6', '#eab308', '#64748b', '#ec4899', '#84cc16', '#06b6d4', '#a855f7', '#f43f5e', '#78716c'];
+    let allocChartInstance = null;
+    let currentAllocMode = 'asset';
+
+    function anFmtYen(v) { return '¥' + Math.round(v).toLocaleString(); }
+    function anSignYen(v, pct) {
+      const sign = v > 0 ? '+' : '';
+      const pctStr = (pct === null || pct === undefined) ? '' : ` (${sign}${pct.toFixed(1)}%)`;
+      return `${sign}${anFmtYen(v)}${pctStr}`;
+    }
+    function anTotalCurrent() {
+      let total = 0;
+      for (let key in appData) total += appData[key].current || 0;
+      return total;
+    }
+    function anNextMilestone(total) {
+      for (const m of ANALYSIS_MILESTONES) { if (total < m) return m; }
+      return null;
+    }
+
+    function goalProgressHTML() {
+      const total = anTotalCurrent();
+      const pct = total / ANALYSIS_GOAL_TARGET * 100;
+      const remain = Math.max(0, ANALYSIS_GOAL_TARGET - total);
+      const next = anNextMilestone(total);
+      const masked = (typeof isHeaderPrivate !== 'undefined' && isHeaderPrivate);
+      const amt = (v) => masked ? '¥*,***,***' : anFmtYen(v);
+      let markers = '';
+      [10, 25, 50, 75].forEach(m => {
+        markers += `<div class="goal-marker" style="left:${m}%;"></div><div class="goal-marker-label" style="left:${m}%;">${m}%</div>`;
+      });
+      const nextStr = next ? `次の節目 ${anFmtYen(next)}まで あと ${amt(next - total)}` : '目標達成！';
+      return `
+        <div class="goal-strip-head">
+          <span class="goal-strip-title"><i class="fa-solid fa-road"></i> 資産1億へのロードマップ</span>
+          <span class="goal-strip-pct">${pct.toFixed(2)}%</span>
+          <span class="goal-strip-nums">総資産 <strong>${amt(total)}</strong> ／ 残り <strong>${amt(remain)}</strong> ／ ${nextStr}</span>
+        </div>
+        <div style="position: relative; height: 34px;">
+          <div class="goal-bar-outer">
+            <div class="goal-bar-inner" style="width:${Math.min(100, pct)}%;"></div>
+            ${markers}
+          </div>
+        </div>`;
+    }
+
+    function renderGoalStrips() {
+      ['dashboard-goal-strip', 'analysis-goal-strip'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = `<div class="goal-strip">${goalProgressHTML()}</div>`;
+      });
+    }
+
+    // 前週比較の期間 (prevDate < date <= curDate) に履歴へ記録された投資額の合計
+    function anInvestBetween(item, fromDate, toDate) {
+      if (!item.history || !fromDate || !toDate) return 0;
+      let sum = 0;
+      item.history.forEach(h => {
+        if (h.date && h.date > fromDate && h.date <= toDate) sum += h.investment || 0;
+      });
+      return sum;
+    }
+
+    function renderAnalysis() {
+      renderGoalStrips();
+      renderAnalysisKpis();
+      renderWeeklyMovers();
+      renderAnalysisReviewTable();
+      renderAllocChart(currentAllocMode);
+      renderAllocCategories();
+      renderMilestonesAndPace();
+    }
+
+    function renderAnalysisKpis() {
+      const container = document.getElementById('analysis-kpis');
+      if (!container) return;
+      const total = anTotalCurrent();
+      const pct = total / ANALYSIS_GOAL_TARGET * 100;
+      const remain = Math.max(0, ANALYSIS_GOAL_TARGET - total);
+      const next = anNextMilestone(total);
+      const masked = (typeof isHeaderPrivate !== 'undefined' && isHeaderPrivate);
+      const amt = (v) => masked ? '¥*,***,***' : anFmtYen(v);
+      let totDailyPrev = 0, totWeeklyPrev = 0, totInv = 0, pace = 0;
+      for (let key in appData) {
+        const item = appData[key];
+        const daily = calcDailyDiff(item);
+        const weekly = calcDiff(item);
+        totDailyPrev += daily.dailyAmt || 0;
+        totWeeklyPrev += weekly.prev || 0;
+        if (item.category === '積立投資') totInv += anInvestBetween(item, weekly.prevDate, weekly.curDate);
+        pace += (item.monthlyInvestment || 0) + (item.dailyInvestment || 0) * 30;
+      }
+      const totDailyVal = total - totDailyPrev;
+      const totDailyPct = totDailyPrev !== 0 ? totDailyVal / totDailyPrev * 100 : 0;
+      const totWeeklyVal = total - totWeeklyPrev;
+      const totWeeklyPct = totWeeklyPrev !== 0 ? totWeeklyVal / totWeeklyPrev * 100 : 0;
+      let etaStr = '';
+      if (next && pace > 0) {
+        const months = Math.ceil((next - total) / pace);
+        etaStr = `積立ペース（約 ${amt(pace)}/月）で約 ${months}ヶ月`;
+      }
+      container.innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">総資産</div>
+          <div class="kpi-value">${amt(total)}</div>
+          <div class="kpi-sub">前日比 ${renderDiffHtml(totDailyVal, totDailyPct)}<br>前週比 ${renderDiffHtml(totWeeklyVal, totWeeklyPct)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">資産1億へのロードマップ</div>
+          <div class="kpi-value">${pct.toFixed(2)}%</div>
+          <div class="kpi-mini-bar"><div class="kpi-mini-bar-inner" style="width:${Math.min(100, pct)}%;"></div></div>
+          <div class="kpi-sub">残り ${amt(remain)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">前週の増減（内訳）</div>
+          <div class="kpi-value" style="color:${totWeeklyVal > 0 ? 'var(--accent-green)' : (totWeeklyVal < 0 ? 'var(--accent-red)' : 'var(--primary-dark)')};">${masked ? '¥*,***,***' : anSignYen(totWeeklyVal, totWeeklyPct)}</div>
+          <div class="kpi-sub">うち積立投資の積立（記録分） ${amt(totInv)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">次の節目</div>
+          <div class="kpi-value">${next ? amt(next) : '目標達成'}</div>
+          <div class="kpi-sub">${next ? `あと ${amt(next - total)}<br>${etaStr}` : '資産1億に到達しました'}</div>
+        </div>`;
+    }
+
+    function renderWeeklyMovers() {
+      const container = document.getElementById('analysis-movers');
+      if (!container) return;
+      let keys = Object.keys(appData);
+      try { keys = sortKeysByMenuOrder(keys); } catch (e) {}
+      const rows = keys.map(key => {
+        const item = appData[key];
+        const weekly = calcDiff(item);
+        return { name: item.name.replace(/<[^>]*>?/gm, ''), val: weekly.diffVal, pct: weekly.diffPct };
+      }).sort((a, b) => b.val - a.val);
+      const maxAbs = Math.max(1, ...rows.map(r => Math.abs(r.val)));
+      container.innerHTML = rows.map(r => {
+        const w = Math.abs(r.val) / maxAbs * 50;
+        const bar = r.val >= 0
+          ? `<div class="mover-bar" style="left:50%; width:${w}%; background: var(--accent-green);"></div>`
+          : `<div class="mover-bar" style="right:50%; width:${w}%; background: var(--accent-red);"></div>`;
+        return `<div class="mover-row">
+          <span class="mover-name">${r.name}</span>
+          <div class="mover-track">${bar}</div>
+          <span class="mover-val">${renderDiffHtml(r.val, r.pct)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function renderAnalysisReviewTable() {
+      const tbody = document.getElementById('analysis-review-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      let keys = Object.keys(appData);
+      try { keys = sortKeysByMenuOrder(keys); } catch (e) { /* 並び替え失敗時はそのまま */ }
+
+      let totCur = 0, totDailyPrev = 0, totWeeklyPrev = 0;
+      const rows = [];
+      keys.forEach(key => {
+        const item = appData[key];
+        const daily = calcDailyDiff(item);
+        const weekly = calcDiff(item);
+        totCur += item.current || 0;
+        totDailyPrev += daily.dailyAmt || 0;
+        totWeeklyPrev += weekly.prev || 0;
+        rows.push({ item, daily, weekly });
+      });
+
+      const totDailyVal = totCur - totDailyPrev;
+      const totDailyPct = totDailyPrev !== 0 ? totDailyVal / totDailyPrev * 100 : 0;
+      const totWeeklyVal = totCur - totWeeklyPrev;
+      const totWeeklyPct = totWeeklyPrev !== 0 ? totWeeklyVal / totWeeklyPrev * 100 : 0;
+      const trTot = document.createElement('tr');
+      trTot.className = 'total-row';
+      trTot.innerHTML = `
+        <td>総資産（全${rows.length}項目）</td>
+        <td style="text-align: right;">${anFmtYen(totCur)}</td>
+        <td style="text-align: right;">${renderDiffHtml(totDailyVal, totDailyPct)}</td>
+        <td style="text-align: right;">${renderDiffHtml(totWeeklyVal, totWeeklyPct)}</td>
+        <td>-</td>`;
+      tbody.appendChild(trTot);
+
+      rows.forEach(({ item, daily, weekly }) => {
+        let breakdown;
+        if (item.category === '副業状況') {
+          breakdown = '<span style="color: var(--text-sub);">収益のみ（売買・販売）</span>';
+        } else if (item.category === '銀行預金') {
+          breakdown = '<span style="color: var(--text-sub);">入出金・振替</span>';
+        } else {
+          const inv = anInvestBetween(item, weekly.prevDate, weekly.curDate);
+          const profit = weekly.diffVal - inv;
+          breakdown = inv === 0
+            ? '<span style="color: var(--text-sub);">収益のみ</span>'
+            : `積立 +${anFmtYen(inv)} ／ 収益 ${profit > 0 ? '+' : ''}${anFmtYen(profit)}`;
+        }
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item.name}</td>
+          <td style="text-align: right;">${anFmtYen(item.current || 0)}</td>
+          <td style="text-align: right;">${renderDiffHtml(daily.diffVal, daily.diffPct)}<div class="review-base-date">基準: ${daily.dailyDate || '-'}</div></td>
+          <td style="text-align: right;">${renderDiffHtml(weekly.diffVal, weekly.diffPct)}<div class="review-base-date">基準: ${weekly.prevDate || '-'}</div></td>
+          <td style="white-space: normal;">${breakdown}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function copyAnalysisBlogText() {
+      const total = anTotalCurrent();
+      const pct = total / ANALYSIS_GOAL_TARGET * 100;
+      const remain = Math.max(0, ANALYSIS_GOAL_TARGET - total);
+      let totDailyPrev = 0, totWeeklyPrev = 0;
+      const lines = [];
+      let keys = Object.keys(appData);
+      try { keys = sortKeysByMenuOrder(keys); } catch (e) {}
+      const perItem = [];
+      keys.forEach(key => {
+        const item = appData[key];
+        const daily = calcDailyDiff(item);
+        const weekly = calcDiff(item);
+        totDailyPrev += daily.dailyAmt || 0;
+        totWeeklyPrev += weekly.prev || 0;
+        perItem.push(`・${item.name.replace(/<[^>]*>?/gm, '')} ${anFmtYen(item.current || 0)}（前日比 ${anSignYen(daily.diffVal, daily.diffPct)}／前週比 ${anSignYen(weekly.diffVal, weekly.diffPct)}）`);
+      });
+      const totDailyVal = total - totDailyPrev;
+      const totDailyPct = totDailyPrev !== 0 ? totDailyVal / totDailyPrev * 100 : 0;
+      const totWeeklyVal = total - totWeeklyPrev;
+      const totWeeklyPct = totWeeklyPrev !== 0 ? totWeeklyVal / totWeeklyPrev * 100 : 0;
+      const now = new Date();
+      lines.push(`【週次レビュー】${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`);
+      lines.push(`総資産 ${anFmtYen(total)}（前日比 ${anSignYen(totDailyVal, totDailyPct)}／前週比 ${anSignYen(totWeeklyVal, totWeeklyPct)}）`);
+      lines.push(`資産1億へのロードマップ: 進捗 ${pct.toFixed(2)}%（残り ${anFmtYen(remain)}）`);
+      lines.push('― 項目別 ―');
+      lines.push(...perItem);
+      const text = lines.join('\n');
+      const done = () => showToast('ブログ用テキストをコピーしました。');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => { anFallbackCopy(text); done(); });
+      } else { anFallbackCopy(text); done(); }
+    }
+    function anFallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function buildAllocData(mode) {
+      if (mode === 'rakuten') {
+        const sections = [
+          { key: 'us', label: '米国株・ETF' },
+          { key: 'cn', label: '中国・香港株' },
+          { key: 'trust', label: '投資信託' },
+          { key: 'jp', label: '日本株' }
+        ];
+        const data = [];
+        sections.forEach(sec => {
+          const rows = (typeof nisaHoldingsOriginal !== 'undefined' && nisaHoldingsOriginal && nisaHoldingsOriginal[sec.key]) || [];
+          let sum = 0;
+          rows.forEach(r => {
+            const num = parseFloat(String(r.eval || '').replace(/[^0-9.]/g, ''));
+            if (!isNaN(num)) sum += num;
+          });
+          if (sum > 0) data.push({ label: sec.label, value: sum });
+        });
+        return data;
+      }
+      return Object.keys(appData)
+        .map(k => ({ label: appData[k].name.replace(/<[^>]*>?/gm, ''), value: appData[k].current || 0 }))
+        .filter(e => e.value > 0)
+        .sort((a, b) => b.value - a.value);
+    }
+
+    function anTreemapRects(data, x, y, w, h) {
+      const total = data.reduce((acc, e) => acc + e.value, 0);
+      if (!total || w <= 0 || h <= 0) return [];
+      const items = data.map(d => ({ label: d.label, value: d.value, area: d.value / total * w * h }));
+      const rects = [];
+      const worst = (row, side) => {
+        const sum = row.reduce((acc, d) => acc + d.area, 0);
+        const max = Math.max(...row.map(d => d.area));
+        const min = Math.min(...row.map(d => d.area));
+        return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
+      };
+      const layout = (list, x, y, w, h) => {
+        if (!list.length) return;
+        if (list.length === 1) { rects.push({ ...list[0], x, y, w, h }); return; }
+        const side = Math.min(w, h);
+        let row = [list[0]];
+        let i = 1;
+        while (i < list.length) {
+          const next = [...row, list[i]];
+          if (worst(row, side) >= worst(next, side)) { row = next; i++; } else break;
+        }
+        const rowArea = row.reduce((acc, d) => acc + d.area, 0);
+        const rest = list.slice(row.length);
+        if (w >= h) {
+          const rowW = rowArea / h;
+          let cy = y;
+          row.forEach(d => { const rh = d.area / rowW; rects.push({ ...d, x, y: cy, w: rowW, h: rh }); cy += rh; });
+          layout(rest, x + rowW, y, w - rowW, h);
+        } else {
+          const rowH = rowArea / w;
+          let cx = x;
+          row.forEach(d => { const rw = d.area / rowH; rects.push({ ...d, x: cx, y, w: rw, h: rowH }); cx += rw; });
+          layout(rest, x, y + rowH, w, h - rowH);
+        }
+      };
+      layout(items, x, y, w, h);
+      return rects;
+    }
+
+    function renderAllocChart(mode) {
+      currentAllocMode = mode;
+      const container = document.getElementById('alloc-treemap');
+      const legend = document.getElementById('alloc-legend');
+      if (!container) return;
+      const data = buildAllocData(mode);
+      const total = data.reduce((acc, e) => acc + e.value, 0);
+      const W = container.clientWidth || 600;
+      const H = container.clientHeight || 260;
+      const rects = anTreemapRects(data, 0, 0, W, H);
+      container.innerHTML = rects.map((r, i) => {
+        const pct = total ? r.value / total * 100 : 0;
+        const color = ALLOC_COLORS[i % ALLOC_COLORS.length];
+        let inner = '';
+        if (r.w >= 76 && r.h >= 40) {
+          inner = `<div style="font-weight: bold; font-size: 0.78rem; line-height: 1.3;">${r.label}</div><div style="font-size: 0.72rem; opacity: 0.95;">${pct.toFixed(1)}% ・ ${anFmtYen(r.value)}</div>`;
+        } else if (r.w >= 46 && r.h >= 22) {
+          inner = `<div style="font-weight: bold; font-size: 0.7rem;">${pct.toFixed(1)}%</div>`;
+        }
+        return `<div title="${r.label} ${anFmtYen(r.value)} (${pct.toFixed(1)}%)" style="position: absolute; left:${r.x + 1}px; top:${r.y + 1}px; width:${Math.max(0, r.w - 2)}px; height:${Math.max(0, r.h - 2)}px; background:${color}; border-radius: 5px; color: #ffffff; padding: 6px 8px; overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,0.25);">${inner}</div>`;
+      }).join('');
+      if (legend) {
+        legend.innerHTML = data.map((e, i) => `
+          <div class="alloc-legend-item">
+            <span class="alloc-legend-color" style="background:${ALLOC_COLORS[i % ALLOC_COLORS.length]};"></span>
+            <span style="flex:1;">${e.label}</span>
+            <strong>${total ? (e.value / total * 100).toFixed(1) : 0}%</strong>
+          </div>`).join('');
+      }
+    }
+
+    window.switchAllocMode = function(mode) {
+      document.getElementById('alloc-btn-asset')?.classList.toggle('active', mode === 'asset');
+      document.getElementById('alloc-btn-rakuten')?.classList.toggle('active', mode === 'rakuten');
+      renderAllocChart(mode);
+    };
+
+    function renderAllocCategories() {
+      const container = document.getElementById('alloc-category-bars');
+      if (!container) return;
+      const total = anTotalCurrent();
+      const catColors = { '積立投資': '#3a7bd5', '副業状況': '#f59e0b', '銀行預金': '#0ea5e9' };
+      const cats = {};
+      for (let key in appData) {
+        const item = appData[key];
+        const cat = item.category || 'その他';
+        if (!cats[cat]) cats[cat] = { sum: 0, count: 0 };
+        cats[cat].sum += item.current || 0;
+        cats[cat].count += 1;
+      }
+      const order = ['積立投資', '副業状況', '銀行預金'];
+      const names = Object.keys(cats).sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+      container.innerHTML = names.map(name => {
+        const c = cats[name];
+        const pct = total ? c.sum / total * 100 : 0;
+        const color = catColors[name] || '#64748b';
+        return `
+          <div class="alloc-cat-row">
+            <div class="alloc-cat-head"><span><strong>${name}</strong>（${c.count}資産）</span><strong>${pct.toFixed(1)}%</strong></div>
+            <div class="alloc-cat-outer"><div class="alloc-cat-inner" style="width:${pct}%; background:${color};"></div></div>
+            <div style="font-size: 0.72rem; color: var(--text-sub);">${anFmtYen(c.sum)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderMilestonesAndPace() {
+      const total = anTotalCurrent();
+      const next = anNextMilestone(total);
+      const mEl = document.getElementById('analysis-milestones');
+      if (mEl) {
+        mEl.innerHTML = ANALYSIS_MILESTONES.map(m => {
+          const label = m >= 100000000 ? '1億' : `${(m / 10000).toLocaleString()}万`;
+          if (total >= m) return `<span class="milestone-chip done">${label} ✓</span>`;
+          if (m === next) return `<span class="milestone-chip next">${label} ← 次（あと ${anFmtYen(m - total)}）</span>`;
+          return `<span class="milestone-chip">${label}</span>`;
+        }).join('');
+      }
+      const pEl = document.getElementById('analysis-pace');
+      if (pEl) {
+        let pace = 0;
+        for (let key in appData) {
+          const item = appData[key];
+          pace += (item.monthlyInvestment || 0) + (item.dailyInvestment || 0) * 30;
+        }
+        let html = `積立ペース: 約 <strong>${anFmtYen(pace)}/月</strong>（毎月積立＋毎日積立×30日で計算・運用収益は含まない）<br>`;
+        if (pace > 0 && next) {
+          const months = Math.ceil((next - total) / pace);
+          const eta = new Date();
+          eta.setMonth(eta.getMonth() + months);
+          html += `次の節目 ${anFmtYen(next)} まで: 積立のみで約 <strong>${months}ヶ月</strong>（${eta.getFullYear()}年${eta.getMonth() + 1}月頃）<br>`;
+          const yearsToGoal = (ANALYSIS_GOAL_TARGET - total) / pace / 12;
+          html += `資産1億まで: 積立のみだと約 <strong>${yearsToGoal.toFixed(1)}年</strong>（運用収益で前倒しになる想定）`;
+        }
+        pEl.innerHTML = html;
+      }
     }
 
     function renderAllAssetsTable() {
@@ -3753,15 +4338,15 @@
         if (groupSideJobCalcProfit) groupSideJobCalcProfit.style.display = 'flex';
       } else {
         if (groupCumulativeIncome) groupCumulativeIncome.style.display = 'flex';
-        document.getElementById('label-cumulative-income').textContent = '累積投資額';
+        document.getElementById('label-cumulative-income').textContent = '累積投資額（登録で自動加算）';
         if (groupSideJobProfitDisplay) groupSideJobProfitDisplay.style.display = 'none';
         if (groupAnnualProfit) groupAnnualProfit.style.display = 'none';
         if (groupDaily) groupDaily.style.display = 'flex';
         if (groupMonthly) groupMonthly.style.display = 'flex';
 
-        if (labelInputAmount) labelInputAmount.textContent = '金額';
+        if (labelInputAmount) labelInputAmount.textContent = '現在評価金額';
         if (groupInputInvestment) groupInputInvestment.style.display = 'flex';
-        if (groupReasonType) groupReasonType.style.display = 'none';
+        if (groupReasonType) groupReasonType.style.display = (item.category === '積立投資') ? 'flex' : 'none';
         if (groupDiffCalc) groupDiffCalc.style.display = 'none';
         if (groupSideJobCalcProfit) groupSideJobCalcProfit.style.display = 'none';
       }
@@ -3769,6 +4354,8 @@
       renderHistoryTable();
       renderItemCardPreview();
       updateDiffCalcDisplay();
+      updateFlowField();
+      renderRuleImage();
     };
 
     function renderItemCardPreview() {
@@ -3881,7 +4468,9 @@
       document.getElementById('edit-history-index').value = index;
       document.getElementById('input-amount').value = formatNumberWithCommas(target.amount);
       document.getElementById('input-investment').value = formatNumberWithCommas(target.investment !== undefined ? target.investment : 0);
+      delete document.getElementById('input-investment').dataset.touched;
       document.getElementById('input-reason-type').value = target.reasonType || '収益';
+      updateFlowField();
       document.getElementById('input-date').value = target.date;
       document.getElementById('input-note').value = target.note || '';
 
@@ -4008,6 +4597,77 @@
       showToast('項目を削除しました。');
     };
 
+    /* ===== 登録区分（損益/入金/出金/振替）: 入出金額フィールドの制御と月次分離計算 ===== */
+    function updateFlowField() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      const group = document.getElementById('group-input-investment');
+      const label = document.getElementById('label-input-investment');
+      const input = document.getElementById('input-investment');
+      const hint = document.getElementById('flow-hint');
+      if (!item || !group || !input) return;
+      if (item.category !== '積立投資') { if (hint) hint.style.display = 'none'; return; }
+      const reason = document.getElementById('input-reason-type').value;
+      const isFlow = (reason === '入金' || reason === '出金' || reason === '振替');
+      group.style.display = isFlow ? 'flex' : 'none';
+      if (label) label.textContent = reason === '入金' ? '入金額' : (reason === '出金' ? '出金額' : '振替額（+で入金 / -で出金）');
+      if (hint) {
+        const monthly = item.monthlyInvestment || 0;
+        const daily = item.dailyInvestment || 0;
+        if (!isFlow && monthly > 0) { hint.textContent = `ヒント: この資産は毎月 ¥${monthly.toLocaleString()} の積立予定です。入金した日は区分「入金」を選んでください。`; hint.style.display = 'block'; }
+        else if (!isFlow && daily > 0) { hint.textContent = `毎日 ¥${daily.toLocaleString()} の積立は、前回登録日からの日数分が自動で入金として計算されます。`; hint.style.display = 'block'; }
+        else hint.style.display = 'none';
+      }
+      if (isFlow && input.dataset.touched !== '1') {
+        const amt = parseFormattedNumber(document.getElementById('input-amount').value);
+        const prev = (item.history && item.history[0]) ? item.history[0].amount : 0;
+        if (!isNaN(amt)) input.value = formatNumberWithCommas(Math.abs(amt - prev));
+      }
+    }
+
+    function calcMonthlyFlow(item) {
+      const hist = [...(item.history || [])].filter(h => h && h.date && typeof h.amount === 'number').sort((a, b) => a.date < b.date ? -1 : 1);
+      if (!hist.length) return null;
+      const last = hist[hist.length - 1];
+      const mk = last.date.substring(0, 7);
+      const monthLabel = `${parseInt(mk.substring(5, 7), 10)}月`;
+      const firstIdx = hist.findIndex(h => h.date.startsWith(mk));
+      const before = firstIdx > 0 ? hist[firstIdx - 1] : null;
+      const base = before ? before.amount : hist[firstIdx].amount;
+      const delta = last.amount - base;
+      if (item.category === '銀行預金') return { monthLabel, mk, bank: true, net: delta };
+      let flowNet = 0, flowIn = 0;
+      if (item.category === '副業状況') {
+        for (let i = firstIdx; i < hist.length; i++) {
+          const h = hist[i];
+          if (h.reasonType === '入金' || h.reasonType === '出金' || h.reasonType === '振替') {
+            const f = h.amount - (i > 0 ? hist[i - 1].amount : 0);
+            flowNet += f; if (f > 0) flowIn += f;
+          }
+        }
+      } else {
+        hist.slice(firstIdx).forEach(h => { const f = h.investment || 0; flowNet += f; if (f > 0) flowIn += f; });
+      }
+      return { monthLabel, mk, flowIn, flowNet, pl: delta - flowNet };
+    }
+
+    function monthlyStripHtml(item) {
+      const mf = calcMonthlyFlow(item);
+      if (!mf) return '';
+      if (mf.mk && mf.mk < '2026-12') {
+        return `<div class="tile-strip"><span class="tile-strip-month">${mf.monthLabel}</span><span style="color:var(--text-sub);">準備中（月間資産増減）</span></div>`;
+      }
+      let text;
+      if (mf.bank) {
+        text = `入出金 ${mf.net >= 0 ? '+' : '-'}¥${Math.abs(mf.net).toLocaleString()}`;
+      } else if (mf.flowNet !== 0) {
+        const flowTxt = mf.flowNet > 0 ? `入金 ¥${mf.flowIn.toLocaleString()}` : `出金 ¥${Math.abs(mf.flowNet).toLocaleString()}`;
+        text = `${flowTxt} ／ 損益 ${mf.pl >= 0 ? '+' : '-'}¥${Math.abs(mf.pl).toLocaleString()}`;
+      } else {
+        text = `損益 ${mf.pl >= 0 ? '+' : '-'}¥${Math.abs(mf.pl).toLocaleString()}`;
+      }
+      return `<div class="tile-strip"><span class="tile-strip-month">${mf.monthLabel}</span><span>${text}</span></div>`;
+    }
+
     window.handleFormSubmit = function(e) {
       e.preventDefault();
       if (!activeItemKey || !appData[activeItemKey]) return;
@@ -4015,13 +4675,32 @@
       const editIndex = parseInt(document.getElementById('edit-history-index').value);
       const newAmount = parseFormattedNumber(document.getElementById('input-amount').value);
       const newReasonType = document.getElementById('input-reason-type').value;
-      const newInvestment = parseFormattedNumber(document.getElementById('input-investment').value);
+      let newInvestment = parseFormattedNumber(document.getElementById('input-investment').value);
       const newDate = document.getElementById('input-date').value;
       const newNote = document.getElementById('input-note').value;
       if (isNaN(newAmount)) return;
 
       const item = appData[activeItemKey];
       if (!item.history) item.history = [];
+
+      if (item.category === '積立投資') {
+        // 区分に応じて入出金額（累積投資額への加算分）を確定する。基本は損益（価格変動）= 0。
+        if (newReasonType === '入金') newInvestment = Math.abs(newInvestment || 0);
+        else if (newReasonType === '出金') newInvestment = -Math.abs(newInvestment || 0);
+        else if (newReasonType === '振替') newInvestment = newInvestment || 0;
+        else {
+          newInvestment = 0;
+          const daily = item.dailyInvestment || 0;
+          if (daily > 0 && newDate) {
+            let prevDate = null;
+            item.history.forEach((h, idx) => { if (idx !== editIndex && h.date && h.date < newDate && (!prevDate || h.date > prevDate)) prevDate = h.date; });
+            if (prevDate) {
+              const days = Math.round((new Date(newDate) - new Date(prevDate)) / 86400000);
+              if (days > 0) newInvestment = daily * days;
+            }
+          }
+        }
+      }
 
       let prevAmount = 0;
       let prevReasonType = '';
@@ -4047,7 +4726,7 @@
       if (item.category === '副業状況') {
         // 「金額」欄は常に文字通り現在評価金額(その時点の評価額そのもの)として扱う。
         // 増減額は前回評価額との差分から自動計算する(入金・出金でも入力値を差分扱いにしない)。
-        if (newReasonType === '入金' || newReasonType === '出金') {
+        if (newReasonType === '入金' || newReasonType === '出金' || newReasonType === '振替') {
           calcDiffVal = newAmount - prevAmount;
           calculatedCurrentAmount = newAmount;
 
@@ -4056,7 +4735,7 @@
           let oldPrincipalAdj = 0;
           if (editIndex >= 0 && item.history[editIndex]) {
             const oldEntry = item.history[editIndex];
-            if (oldEntry.reasonType === '入金' || oldEntry.reasonType === '出金') {
+            if (oldEntry.reasonType === '入金' || oldEntry.reasonType === '出金' || oldEntry.reasonType === '振替') {
               oldPrincipalAdj = oldEntry.investment || 0;
             }
           }
@@ -4073,7 +4752,7 @@
         calculatedCurrentAmount = newAmount;
       }
 
-      const historyAmountToStore = (item.category === '副業状況' && (newReasonType === '入金' || newReasonType === '出金')) 
+      const historyAmountToStore = (item.category === '副業状況' && (newReasonType === '入金' || newReasonType === '出金' || newReasonType === '振替')) 
         ? calculatedCurrentAmount 
         : newAmount;
 
@@ -4286,6 +4965,8 @@
       renderFilterBars();
       renderDashboardGrids();
       updateCharts();
+      if (typeof renderGoalStrips === 'function') renderGoalStrips();
+      if (typeof initDashboardSplitters === 'function') { initDashboardSplitters(); applyDashboardLayoutOrig(); }
     }
 
     /* 曜日名なら 月=0 … 日=6 を返し、曜日でなければ -1 を返す (日本語/韓国語/英語の表記に対応) */
@@ -4313,6 +4994,7 @@
       }
 
       const tsumitateContainer = document.getElementById('tsumitate-filter-container');
+      if (!tsumitateContainer) return;
       tsumitateContainer.innerHTML = '';
 
       const tsumitateSelect = document.createElement('select');
@@ -4338,6 +5020,7 @@
       tsumitateContainer.appendChild(tsumitateSelect);
 
       const trendContainer = document.getElementById('trend-filter-container');
+      if (!trendContainer) return;
       trendContainer.innerHTML = '';
 
       const select = document.createElement('select');
@@ -4486,6 +5169,7 @@
 
         const tile = document.createElement('div');
         tile.className = 'info-tile-large';
+        tile.dataset.key = key;
         tile.style.background = betterPastelColors[colorIndex % betterPastelColors.length];
         colorIndex++;
 
@@ -4506,6 +5190,7 @@
             <div class="tile-value">${amtStr}</div>
             <div class="tile-diff">${renderDiffHtml(diffVal, diffPct)}</div>
           </div>
+          ${monthlyStripHtml(item)}
         `;
         tsumitateGrid.appendChild(tile);
       });
@@ -4537,18 +5222,26 @@
         const monthlyColor = currentBalance < 0 ? 'var(--accent-red)' : '#2563eb';
         
         const tile = document.createElement('div');
-        tile.className = 'info-tile';
+        tile.className = 'info-tile-large';
+        tile.dataset.key = key;
+        tile.style.background = 'linear-gradient(145deg, #ffffff, #ffedd5)';
         tile.onclick = () => openItemEdit(key);
-        
+        const elapsedDays = calcElapsedDays(item);
+
         tile.innerHTML = `
-          <div class="tile-label">
-            <i class="fa-solid fa-hand-pointer" style="font-size:0.65rem; color:#e67e22; margin-right:2px;"></i>${item.name}
+          <div class="tile-top">
+            <div class="tile-label"><i class="fa-solid fa-hand-pointer" style="font-size:0.7rem; color:#e67e22; margin-right:3px;"></i>${item.name}</div>
+            <div class="tile-sub"><i class="fa-solid fa-clock"></i> ${elapsedDays}日経過</div>
           </div>
-          <div class="tile-value" style="color:${monthlyColor}; font-size:0.98rem;">${displayAmount}</div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+          <div class="tile-plans"><span>副業状況</span></div>
+          <div class="tile-bottom">
+            <div class="tile-value" style="color:${monthlyColor};">${displayAmount}</div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
             <span class="badge-year-cumulative">年間累積</span>
             <div class="tile-diff">${renderDiffHtml(diffVal, diffPct, false)}</div>
           </div>
+          ${monthlyStripHtml(item)}
         `;
         sidejobGrid.appendChild(tile);
       });
@@ -4723,6 +5416,247 @@
       showToast(ok ? '自動計算の一覧に戻しました。' : '自動計算に戻しましたが、Firebaseへの反映に失敗しました。');
     };
 
+    /* ===== ルール画像（項目ごとに登録・全画面表示） ===== */
+    function renderRuleImage() {
+      const c = document.getElementById('rule-image-container');
+      if (!c || !activeItemKey || !appData[activeItemKey]) return;
+      const item = appData[activeItemKey];
+      if (item.ruleImage) {
+        c.innerHTML = `<img src="${item.ruleImage}" onclick="openRuleImageFullscreen()" style="width: 100%; max-height: 190px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 8px; cursor: zoom-in; background: #fff;">
+          <div style="font-size: 0.68rem; color: var(--text-sub); margin-top: 2px;">クリックで全画面表示</div>`;
+      } else {
+        c.innerHTML = `<div style="font-size: 0.72rem; color: var(--text-sub); border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px; text-align: center;">ルール画像は未登録です。「登録・変更」から追加できます</div>`;
+      }
+    }
+    window.openRuleImageFullscreen = function() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      if (!item || !item.ruleImage) return;
+      document.getElementById('rule-image-full').src = item.ruleImage;
+      document.getElementById('rule-image-modal').classList.add('active');
+    };
+    window.closeRuleImageFullscreen = function() {
+      document.getElementById('rule-image-modal').classList.remove('active');
+    };
+    window.deleteRuleImage = function() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      if (!item || !item.ruleImage) { showToast('ルール画像は未登録です'); return; }
+      if (!confirm('ルール画像を削除しますか？')) return;
+      delete item.ruleImage;
+      saveData();
+      renderRuleImage();
+      showToast('ルール画像を削除しました');
+    };
+    window.handleRuleImageUpload = function(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file || !activeItemKey || !appData[activeItemKey]) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1100;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          appData[activeItemKey].ruleImage = canvas.toDataURL('image/jpeg', 0.82);
+          saveData();
+          renderRuleImage();
+          showToast('ルール画像を登録しました');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+
+    /* ===== ダッシュボード: セクションのドラッグリサイズ（localStorage保存） ===== */
+    const DASH_LAYOUT_KEY = 'dashboardLayoutOrigV1';
+    function loadDashLayout() {
+      try { return JSON.parse(localStorage.getItem(DASH_LAYOUT_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function saveDashLayout(l) {
+      try { localStorage.setItem(DASH_LAYOUT_KEY, JSON.stringify(l)); } catch (e) {}
+    }
+    function applyDashboardLayoutOrig() {
+      const grid = document.querySelector('#view-dashboard .dashboard-grid');
+      if (!grid) return;
+      const l = loadDashLayout();
+      if (window.innerWidth > 1144) {
+        const cols = (l.cols && l.cols.length === 3) ? l.cols : [1.3, 1.3, 1.0];
+        grid.style.gridTemplateColumns = `${cols[0]}fr 6px ${cols[1]}fr 6px ${cols[2]}fr`;
+      } else {
+        grid.style.gridTemplateColumns = '';
+      }
+      const h = l.heights || {};
+      ['dash-card-summary', 'dash-card-sidejob', 'dash-card-bank'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (h[id]) { el.style.flex = `0 0 ${h[id]}px`; el.style.maxHeight = 'none'; }
+      });
+    }
+    function initDashboardSplitters() {
+      if (window.__dashSplitInit) return;
+      window.__dashSplitInit = true;
+      const grid = document.querySelector('#view-dashboard .dashboard-grid');
+      if (!grid) return;
+      const colEls = [...grid.querySelectorAll(':scope > .dashboard-column')];
+      const startDrag = (e, onMove) => {
+        e.preventDefault();
+        const move = (ev) => onMove(ev);
+        const up = () => {
+          document.removeEventListener('mousemove', move);
+          document.removeEventListener('mouseup', up);
+          window.dispatchEvent(new Event('resize'));
+        };
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
+      };
+      // 縦: 列の幅
+      [['split-col-1', 0], ['split-col-2', 1]].forEach(([id, idx]) => {
+        const sp = document.getElementById(id);
+        if (!sp || colEls.length !== 3) return;
+        sp.addEventListener('dblclick', () => {
+          const l = loadDashLayout();
+          delete l.cols;
+          saveDashLayout(l);
+          applyDashboardLayoutOrig();
+        });
+        sp.addEventListener('mousedown', (e) => {
+          const startX = e.clientX;
+          const widths = colEls.map(c => c.offsetWidth);
+          const total = widths.reduce((a, b) => a + b, 0);
+          if (total <= 0) return;
+          const start = widths.map(w => w / total * 3.6);
+          sp.classList.add('dragging');
+          startDrag(e, (ev) => {
+            const dx = ev.clientX - startX;
+            const dFr = dx / total * 3.6;
+            const cols = [...start];
+            cols[idx] = Math.max(0.4, start[idx] + dFr);
+            cols[idx + 1] = Math.max(0.4, start[idx + 1] - dFr);
+            const l = loadDashLayout();
+            l.cols = cols;
+            saveDashLayout(l);
+            applyDashboardLayoutOrig();
+          });
+          document.addEventListener('mouseup', () => sp.classList.remove('dragging'), { once: true });
+        });
+      });
+      // 横: カードの高さ（上のカードの固定高さを変更）
+      [['split-summary-trend', 'dash-card-summary'], ['split-sidejob-bank', 'dash-card-sidejob'], ['split-bank-memo', 'dash-card-bank']].forEach(([id, cardId]) => {
+        const sp = document.getElementById(id);
+        const card = document.getElementById(cardId);
+        if (!sp || !card) return;
+        sp.addEventListener('dblclick', () => {
+          const l = loadDashLayout();
+          if (l.heights) delete l.heights[cardId];
+          saveDashLayout(l);
+          card.style.flex = '';
+          card.style.maxHeight = '';
+          applyDashboardLayoutOrig();
+        });
+        sp.addEventListener('mousedown', (e) => {
+          const startY = e.clientY;
+          const startH = card.offsetHeight;
+          sp.classList.add('dragging');
+          startDrag(e, (ev) => {
+            const nh = Math.max(90, startH + (ev.clientY - startY));
+            const l = loadDashLayout();
+            l.heights = l.heights || {};
+            l.heights[cardId] = nh;
+            saveDashLayout(l);
+            applyDashboardLayoutOrig();
+          });
+          document.addEventListener('mouseup', () => sp.classList.remove('dragging'), { once: true });
+        });
+      });
+    }
+
+    /* ===== 16カード画像 (1280×670) ダウンロード ===== */
+    window.downloadCardsImage = async function() {
+      const grids = ['dashboard-tsumitate-grid', 'dashboard-sidejob-grid', 'dashboard-bank-grid'].map(id => document.getElementById(id));
+      const collect = () => { const t = []; grids.forEach(g => { if (g) t.push(...g.children); }); return t; };
+      let tiles = collect();
+      if (tiles.length !== 16 && selectedTsumitateFilter !== '全体') {
+        selectedTsumitateFilter = '全体';
+        renderFilterBars();
+        renderDashboardGrids();
+        tiles = collect();
+      }
+      if (tiles.length === 0) { showToast('カードが見つかりません'); return; }
+      if (!window.htmlToImage) { showToast('画像ライブラリの読み込みに失敗しました'); return; }
+      showToast('カード画像を作成しています...');
+      const pastels = [
+        'linear-gradient(145deg, #ffffff, #ffc9c9)', 'linear-gradient(145deg, #ffffff, #bbf7d0)',
+        'linear-gradient(145deg, #ffffff, #bae6fd)', 'linear-gradient(145deg, #ffffff, #e9d5ff)',
+        'linear-gradient(145deg, #ffffff, #fef08a)', 'linear-gradient(145deg, #ffffff, #99f6e4)',
+        'linear-gradient(145deg, #ffffff, #ffedd5)', 'linear-gradient(145deg, #ffffff, #f3e8ff)',
+        'linear-gradient(145deg, #ffffff, #e4e4e7)'
+      ];
+      const cap = document.createElement('div');
+      cap.style.cssText = 'position:fixed; left:0; top:0; z-index:-1; pointer-events:none; width:1280px; height:670px; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:8px; padding:10px; background:#eef2f7; box-sizing:border-box;';
+      tiles.slice(0, 16).forEach((t, i) => {
+        const d = document.createElement('div');
+        d.className = 'info-tile-large';
+        d.style.background = t.style.background || pastels[i % pastels.length];
+        d.style.height = '100%';
+        const key = t.dataset ? t.dataset.key : null;
+        const item = key ? appData[key] : null;
+        if (item && item.category === '銀行預金') {
+          // ダッシュボードでは簡易表示のため、コピー用にフル情報を組み立てる
+          d.style.background = 'linear-gradient(145deg, #ffffff, #ffe4e6)';
+          const amtStr = isBankPrivate ? '¥*,***,***' : `¥${(item.current || 0).toLocaleString()}`;
+          const stripHtml = isBankPrivate
+            ? `<div class="tile-strip"><span class="tile-strip-month">今月</span><span>入出金 ¥*,***</span></div>`
+            : monthlyStripHtml(item);
+          d.innerHTML = `
+            <div class="tile-top">
+              <div class="tile-label"><i class="fa-solid fa-hand-pointer" style="font-size:0.7rem; color:#2c3e50; margin-right:3px;"></i>${item.name}</div>
+              <div class="tile-sub"><i class="fa-solid fa-clock"></i> ${calcElapsedDays(item)}日経過</div>
+            </div>
+            <div class="tile-plans"><span>${item.assetDivision || '銀行預金'}</span></div>
+            <div class="tile-bottom">
+              <div class="tile-value">${amtStr}</div>
+            </div>
+            ${stripHtml}
+          `;
+        } else {
+          d.innerHTML = t.innerHTML;
+        }
+        d.querySelectorAll('i').forEach(ic => ic.remove());
+        cap.appendChild(d);
+      });
+      document.body.appendChild(cap);
+      try {
+        const dataUrl = await htmlToImage.toPng(cap, { pixelRatio: 2, backgroundColor: '#eef2f7', cacheBust: true });
+        const shot = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = dataUrl; });
+        const out = document.createElement('canvas');
+        out.width = 1280; out.height = 670;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#eef2f7';
+        ctx.fillRect(0, 0, 1280, 670);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(shot, 0, 0, 1280, 670);
+        const blob = await new Promise(res => out.toBlob(res, 'image/png'));
+        if (!blob) throw new Error('blob');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `cards_1280x670_${new Date().toISOString().slice(0, 10)}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        showToast('16項目のカード画像をダウンロードしました');
+      } catch (e) {
+        showToast('画像の作成に失敗しました');
+      } finally {
+        cap.remove();
+      }
+    };
+
     function renderBankGrid() {
       const bankKeys = Object.keys(appData).filter(key => appData[key].category === '銀行預金');
       bankKeys.sort((a, b) => {
@@ -4740,11 +5674,12 @@
         const item = appData[key];
         const tile = document.createElement('div');
         tile.className = 'info-tile';
+        tile.dataset.key = key;
         tile.onclick = () => openItemEdit(key);
-        
+
         const amtStr = isBankPrivate ? '¥*,***,***' : `¥${item.current.toLocaleString()}`;
         const maskClass = isBankPrivate ? 'private-mask' : '';
-        
+
         tile.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div class="tile-label">
@@ -4793,40 +5728,10 @@
         }
       });
 
-      sideJobBarChart = new Chart(document.getElementById('sideJobBarChart').getContext('2d'), {
-        type: 'bar',
-        data: { labels: [], datasets: [] },
-        plugins: (typeof ChartDataLabels !== 'undefined') ? [ChartDataLabels] : [],
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            datalabels: {
-              anchor: 'end',
-              align: function(ctx) {
-                const v = ctx.dataset.data[ctx.dataIndex];
-                return v < 0 ? 'bottom' : 'top';
-              },
-              color: '#4b5563',
-              font: { size: 10, weight: 'bold' },
-              formatter: function(value) {
-                if (!value) return '';
-                const n = Number(value);
-                return (n < 0 ? '-¥' : '¥') + Math.abs(n).toLocaleString();
-              }
-            }
-          },
-          scales: {
-            y: { grace: '15%' }
-          }
-        }
-      });
     }
 
     function updateCharts() {
       updateAssetTrendChart();
-      updateSideJobMonthlyChart();
     }
 
     function getItemAmountAtMonth(item, monthStr) {
@@ -4972,75 +5877,6 @@
       return sum;
     }
 
-    function updateSideJobMonthlyChart() {
-      const monthMap = {};
-      const sideJobKeys = [];
-
-      for (let key in appData) {
-        const item = appData[key];
-        if (item.category === '副業状況') {
-          sideJobKeys.push(key);
-          item.history?.forEach(h => {
-            if (h.date) monthMap[h.date.substring(0, 7)] = true;
-          });
-        }
-      }
-
-      sideJobKeys.sort((a, b) => {
-        const nameA = appData[a].name || '';
-        const nameB = appData[b].name || '';
-        const numA = getSortNum(nameA);
-        const numB = getSortNum(nameB);
-        if (numA !== numB) return numA - numB;
-        return nameA.localeCompare(nameB);
-      });
-
-      let sortedMonths = Object.keys(monthMap).sort();
-      if (sortedMonths.length > 2) sortedMonths = sortedMonths.slice(sortedMonths.length - 2);
-
-      const labels = sortedMonths.map(m => m.replace('-', '年') + '月');
-
-      const palette = [
-        ['#fed7aa', '#ea580c'],
-        ['#bae6fd', '#0284c7'],
-        ['#bbf7d0', '#16a34a'],
-        ['#e9d5ff', '#9333ea'],
-        ['#fef08a', '#ca8a04']
-      ];
-
-      const datasets = [];
-      const ctx = document.getElementById('sideJobBarChart').getContext('2d');
-
-      const lossGradient = ctx.createLinearGradient(0, 0, 0, 196);
-      lossGradient.addColorStop(0, '#fecaca');
-      lossGradient.addColorStop(1, '#dc2626');
-
-      sideJobKeys.forEach((key, idx) => {
-        const item = appData[key];
-        const dataArr = sortedMonths.map(m => calcMonthlySideJobProfitLoss(item, m));
-
-        const colorPair = palette[idx % palette.length];
-        const gainGradient = ctx.createLinearGradient(0, 0, 0, 196);
-        gainGradient.addColorStop(0, colorPair[0]);
-        gainGradient.addColorStop(1, colorPair[1]);
-
-        const backgroundColors = dataArr.map(v => v < 0 ? lossGradient : gainGradient);
-
-        datasets.push({
-          label: item.name,
-          data: dataArr,
-          backgroundColor: backgroundColors,
-          borderRadius: 6,
-          borderSkipped: false
-        });
-      });
-
-      if (sideJobBarChart) {
-        sideJobBarChart.data.labels = labels.length > 0 ? labels : ['7月', '8月'];
-        sideJobBarChart.data.datasets = datasets.length > 0 ? datasets : [{ label: '副業損益', data: [0,0], backgroundColor: '#fed7aa' }];
-        sideJobBarChart.update();
-      }
-    }
   </script>
 </body>
 </html>
