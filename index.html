@@ -4682,7 +4682,12 @@
     }
 
     function calcMonthlyFlow(item) {
-      const hist = [...(item.history || [])].filter(h => h && h.date && typeof h.amount === 'number').sort((a, b) => a.date < b.date ? -1 : 1);
+      // 同一日付の履歴は「登録が新しい順」に保存されているため、同日では保存順の逆が時系列順になるよう並べ替える
+      const hist = (item.history || [])
+        .map((h, idx) => ({ h, idx }))
+        .filter(x => x.h && x.h.date && typeof x.h.amount === 'number')
+        .sort((a, b) => (a.h.date < b.h.date ? -1 : a.h.date > b.h.date ? 1 : b.idx - a.idx))
+        .map(x => x.h);
       if (!hist.length) return null;
       const last = hist[hist.length - 1];
       const mk = last.date.substring(0, 7);
