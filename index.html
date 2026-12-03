@@ -1782,8 +1782,8 @@
             </div>
 
             <div class="form-group" id="group-annual-profit" style="display: none;">
-              <label for="input-annual-profit" style="color: var(--primary-dark); font-weight: bold;">年間累積損益 (累積収益に合算されます)</label>
-              <input type="text" inputmode="numeric" id="input-annual-profit" class="form-control amount-input" value="0" placeholder="0">
+              <label for="input-annual-profit" style="color: var(--primary-dark); font-weight: bold;">通算累積 (自動計算)</label>
+              <input type="text" inputmode="numeric" id="input-annual-profit" class="form-control amount-input" value="0" placeholder="0" readonly style="background:#f0f3f8;">
             </div>
 
             <div class="form-group" id="group-daily-inv">
@@ -1859,7 +1859,6 @@
               <select id="input-reason-type" class="form-control" onchange="updateDiffCalcDisplay(); updateFlowField();">
                 <option value="収益">損益（価格変動）</option>
                 <option value="入金">入金</option>
-                <option value="損失">損失</option>
                 <option value="出金">出金</option>
                 <option value="振替">振替</option>
               </select>
@@ -2386,6 +2385,7 @@
       }
 
       migrateGmoToCoincheck();
+      migrateTotalRealized();
       initCharts();
       updateDashboard();
       renderSidebarMenu();
@@ -2978,7 +2978,7 @@
       }
 
       const cumInv = item.cumulativeInvestment || 0;
-      const annualProfit = item.annualProfitLoss || 0;
+      const annualProfit = item.totalRealized || 0;
       let targetEval = newAmt;
 
       let calcProfit = 0;
@@ -3529,18 +3529,21 @@
       return { diffVal, diffPct, dailyAmt, dailyDate };
     }
 
+    // 通算累積 = 実現済み累積(totalRealized) + 未実現(現在額 - 累積投資額)
+    function calcTotalCumulativeProfit(item) {
+      return (item.totalRealized || 0) + ((item.current || 0) - (item.cumulativeInvestment || 0));
+    }
+    // 出金時の比例配分: 出金額 W を、その時点の損益比率で元本分と実現損益分に分ける
+    function splitWithdrawal(cumulativeInv, baseAmount, W) {
+      const A = baseAmount || 0;
+      if (W <= 0 || A <= 0) return { principalPart: W, realizedPart: 0 };
+      const P = A - (cumulativeInv || 0);
+      const realizedPart = Math.round(W * P / A);
+      return { principalPart: W - realizedPart, realizedPart };
+    }
     function calcSideJobProfitLoss(item) {
-      const current = item.current || 0;
       const cumulativeInv = item.cumulativeInvestment || 0;
-      const annualProfit = item.annualProfitLoss || 0;
-      let baseProfit = 0;
-      const lastReason = item.history?.[0]?.reasonType || '';
-      if (current === 0 || lastReason === '出金') {
-        baseProfit = 0;
-      } else {
-        baseProfit = current - cumulativeInv;
-      }
-      const diffVal = baseProfit + annualProfit;
+      const diffVal = calcTotalCumulativeProfit(item);
       const diffPct = cumulativeInv !== 0 ? (diffVal / cumulativeInv) * 100 : 0;
       return { diffVal, diffPct };
     }
@@ -4309,45 +4312,40 @@
 
       if (item.category === '副業状況') {
         if (groupCumulativeIncome) groupCumulativeIncome.style.display = 'flex';
-        document.getElementById('label-cumulative-income').textContent = '累積投資額 (元本)';
-        
-        if (groupSideJobProfitDisplay) {
-          groupSideJobProfitDisplay.style.display = 'flex';
-          let cumProfit = 0;
-          const lastReason = item.history?.[0]?.reasonType || '';
-          if (item.current === 0 || lastReason === '出金') {
-            cumProfit = 0;
-          } else {
-            cumProfit = (item.current || 0) - (item.cumulativeInvestment || 0);
-          }
-          const sign = cumProfit > 0 ? '+' : '';
-          document.getElementById('sidejob-profit-display').value = `${sign}¥${cumProfit.toLocaleString()}`;
-        }
+        document.getElementById('label-cumulative-income').textContent = '累積投資額（登録で自動加算）';
 
+        if (groupSideJobProfitDisplay) groupSideJobProfitDisplay.style.display = 'none';
         if (groupAnnualProfit) {
           groupAnnualProfit.style.display = 'flex';
-          document.getElementById('input-annual-profit').value = formatNumberWithCommas(item.annualProfitLoss !== undefined ? item.annualProfitLoss : 0);
+          document.getElementById('input-annual-profit').value = formatNumberWithCommas(calcTotalCumulativeProfit(item));
         }
-        
+
         if (groupDaily) groupDaily.style.display = 'none';
         if (groupMonthly) groupMonthly.style.display = 'none';
 
         if (labelInputAmount) labelInputAmount.textContent = '現在評価金額';
-        if (groupInputInvestment) groupInputInvestment.style.display = 'none';
+        if (groupInputInvestment) groupInputInvestment.style.display = 'flex';
         if (groupReasonType) groupReasonType.style.display = 'flex';
-        if (groupDiffCalc) groupDiffCalc.style.display = 'flex';
-        if (groupSideJobCalcProfit) groupSideJobCalcProfit.style.display = 'flex';
+        if (groupDiffCalc) groupDiffCalc.style.display = 'none';
+        if (groupSideJobCalcProfit) groupSideJobCalcProfit.style.display = 'none';
       } else {
         if (groupCumulativeIncome) groupCumulativeIncome.style.display = 'flex';
         document.getElementById('label-cumulative-income').textContent = '累積投資額（登録で自動加算）';
         if (groupSideJobProfitDisplay) groupSideJobProfitDisplay.style.display = 'none';
-        if (groupAnnualProfit) groupAnnualProfit.style.display = 'none';
+        if (groupAnnualProfit) {
+          if (item.category === '積立投資') {
+            groupAnnualProfit.style.display = 'flex';
+            document.getElementById('input-annual-profit').value = formatNumberWithCommas(calcTotalCumulativeProfit(item));
+          } else {
+            groupAnnualProfit.style.display = 'none';
+          }
+        }
         if (groupDaily) groupDaily.style.display = 'flex';
         if (groupMonthly) groupMonthly.style.display = 'flex';
 
         if (labelInputAmount) labelInputAmount.textContent = '現在評価金額';
         if (groupInputInvestment) groupInputInvestment.style.display = 'flex';
-        if (groupReasonType) groupReasonType.style.display = (item.category === '積立投資') ? 'flex' : 'none';
+        if (groupReasonType) groupReasonType.style.display = (item.category === '積立投資' || item.category === '副業状況') ? 'flex' : 'none';
         if (groupDiffCalc) groupDiffCalc.style.display = 'none';
         if (groupSideJobCalcProfit) groupSideJobCalcProfit.style.display = 'none';
       }
@@ -4380,7 +4378,7 @@
             </div>
             <div class="tile-value" style="color:var(--accent-orange); font-size: 1.15rem; font-weight: 900; text-align: right; margin-bottom: 6px;">¥${item.current.toLocaleString()}</div>
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span class="badge-year-cumulative">年間累積</span>
+              <span class="badge-year-cumulative">通算累積</span>
               <div class="tile-diff">${renderDiffHtml(diffVal, diffPct, false)}</div>
             </div>
           </div>
@@ -4470,7 +4468,9 @@
       document.getElementById('input-amount').value = formatNumberWithCommas(target.amount);
       document.getElementById('input-investment').value = formatNumberWithCommas(target.investment !== undefined ? target.investment : 0);
       delete document.getElementById('input-investment').dataset.touched;
-      document.getElementById('input-reason-type').value = target.reasonType || '収益';
+      const mappedReason = (target.reasonType === '損失') ? '収益' : (target.reasonType || '収益');
+      document.getElementById('input-reason-type').value = mappedReason;
+      if (document.getElementById('input-reason-type').value !== mappedReason) document.getElementById('input-reason-type').value = '収益';
       updateFlowField();
       document.getElementById('input-date').value = target.date;
       document.getElementById('input-note').value = target.note || '';
@@ -4511,8 +4511,17 @@
       if (!confirm(`本当にこの履歴（日付: ${targetHistory.date}, 金額: ¥${targetHistory.amount.toLocaleString()}）を削除しますか？`)) return;
 
       const deletedHistory = item.history.splice(index, 1)[0];
-      if (deletedHistory && deletedHistory.investment && item.category !== '副業状況') {
-        item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) - deletedHistory.investment);
+      if (deletedHistory && item.category !== '銀行預金') {
+        if (deletedHistory.flowV2) {
+          item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) - ((deletedHistory.investment || 0) + (deletedHistory.realized || 0)));
+          item.totalRealized = (item.totalRealized || 0) - (deletedHistory.realized || 0);
+        } else if (item.category === '副業状況') {
+          if (deletedHistory.reasonType === '入金' || deletedHistory.reasonType === '出金' || deletedHistory.reasonType === '振替') {
+            item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) - (deletedHistory.investment || 0));
+          }
+        } else if (deletedHistory.investment) {
+          item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) - deletedHistory.investment);
+        }
       }
 
       item.current = item.history[0].amount;
@@ -4540,12 +4549,6 @@
       appData[activeItemKey].name = newName;
       appData[activeItemKey].cumulativeInvestment = newCumulativeVal;
       
-      if (appData[activeItemKey].category === '副業状況') {
-        const annualProfitInput = document.getElementById('input-annual-profit');
-        if (annualProfitInput) {
-          appData[activeItemKey].annualProfitLoss = parseFormattedNumber(annualProfitInput.value);
-        }
-      }
 
       appData[activeItemKey].dailyInvestment = newDaily;
       appData[activeItemKey].monthlyInvestment = newMonthly;
@@ -4606,7 +4609,7 @@
       const input = document.getElementById('input-investment');
       const hint = document.getElementById('flow-hint');
       if (!item || !group || !input) return;
-      if (item.category !== '積立投資') { if (hint) hint.style.display = 'none'; return; }
+      if (item.category !== '積立投資' && item.category !== '副業状況') { if (hint) hint.style.display = 'none'; return; }
       const reason = document.getElementById('input-reason-type').value;
       const isFlow = (reason === '入金' || reason === '出金' || reason === '振替');
       group.style.display = isFlow ? 'flex' : 'none';
@@ -4627,6 +4630,20 @@
 
     window.updateFlowField = updateFlowField;
     window.updateDiffCalcDisplay = updateDiffCalcDisplay;
+
+    /* ===== 通算累積への移行: 副業状況の年間累積(annualProfitLoss)を実現済み累積(totalRealized)の初期値にする ===== */
+    function migrateTotalRealized() {
+      let changed = false;
+      for (let key in appData) {
+        const item = appData[key];
+        if (!item) continue;
+        if (item.category === '副業状況' && item.totalRealized === undefined) {
+          item.totalRealized = item.annualProfitLoss || 0;
+          changed = true;
+        }
+      }
+      if (changed) saveData();
+    }
 
     /* ===== ⑤ GMOコイン → Coincheck / ⑬ GMO COIN FX売買 → GMOコインFX 表記変更（初回ロード時に一度だけ自動適用） ===== */
     function migrateGmoToCoincheck() {
@@ -4669,7 +4686,10 @@
       if (item.category === '副業状況') {
         for (let i = firstIdx; i < hist.length; i++) {
           const h = hist[i];
-          if (h.reasonType === '入金' || h.reasonType === '出金' || h.reasonType === '振替') {
+          if (h.flowV2) {
+            const f = h.investment || 0;
+            flowNet += f; if (f > 0) flowIn += f;
+          } else if (h.reasonType === '入金' || h.reasonType === '出金' || h.reasonType === '振替') {
             const f = h.amount - (i > 0 ? hist[i - 1].amount : 0);
             flowNet += f; if (f > 0) flowIn += f;
           }
@@ -4701,7 +4721,7 @@
     window.handleFormSubmit = function(e) {
       e.preventDefault();
       if (!activeItemKey || !appData[activeItemKey]) return;
-      
+
       const editIndex = parseInt(document.getElementById('edit-history-index').value);
       const newAmount = parseFormattedNumber(document.getElementById('input-amount').value);
       const newReasonType = document.getElementById('input-reason-type').value;
@@ -4713,8 +4733,18 @@
       const item = appData[activeItemKey];
       if (!item.history) item.history = [];
 
-      if (item.category === '積立投資') {
-        // 区分に応じて入出金額（累積投資額への加算分）を確定する。基本は損益（価格変動）= 0。
+      // 直前の評価額（編集時は編集対象の1つ前、新規は最新）
+      let prevAmount = 0;
+      if (item.history.length > 0) {
+        const prevHist = (editIndex >= 0) ? item.history[editIndex + 1] : item.history[0];
+        if (prevHist) prevAmount = prevHist.amount;
+      }
+
+      const isUnified = (item.category === '積立投資' || item.category === '副業状況');
+      let newRealized = 0;
+
+      if (isUnified) {
+        // 区分に応じて入出金額を確定する。基本は損益（価格変動）= 0。
         if (newReasonType === '入金') newInvestment = Math.abs(newInvestment || 0);
         else if (newReasonType === '出金') newInvestment = -Math.abs(newInvestment || 0);
         else if (newReasonType === '振替') newInvestment = newInvestment || 0;
@@ -4730,94 +4760,62 @@
             }
           }
         }
-      }
 
-      let prevAmount = 0;
-      let prevReasonType = '';
-      if (item.history.length > 0) {
-        if (editIndex >= 0) {
-          const prevHist = item.history[editIndex + 1];
-          if (prevHist) {
-            prevAmount = prevHist.amount;
-            prevReasonType = prevHist.reasonType || '';
-          }
-        } else {
-          const prevHist = item.history[0];
-          if (prevHist) {
-            prevAmount = prevHist.amount;
-            prevReasonType = prevHist.reasonType || '';
+        // 編集時は旧エントリの影響を先に戻してから、新エントリ分を適用する
+        let oldC = 0, oldR = 0;
+        if (editIndex >= 0 && item.history[editIndex]) {
+          const oe = item.history[editIndex];
+          if (oe.flowV2) {
+            oldC = (oe.investment || 0) + (oe.realized || 0);
+            oldR = oe.realized || 0;
+          } else if (item.category === '副業状況') {
+            if (oe.reasonType === '入金' || oe.reasonType === '出金' || oe.reasonType === '振替') oldC = oe.investment || 0;
+          } else {
+            oldC = oe.investment || 0;
           }
         }
-      }
+        const baseC = (item.cumulativeInvestment || 0) - oldC;
 
-      let calcDiffVal = 0;
-      let calculatedCurrentAmount = newAmount;
-
-      if (item.category === '副業状況') {
-        // 「金額」欄は常に文字通り現在評価金額(その時点の評価額そのもの)として扱う。
-        // 増減額は前回評価額との差分から自動計算する(入金・出金でも入力値を差分扱いにしない)。
-        if (newReasonType === '入金' || newReasonType === '出金' || newReasonType === '振替') {
-          calcDiffVal = newAmount - prevAmount;
-          calculatedCurrentAmount = newAmount;
-
-          // 入金・出金の場合は増減分だけ元本(累積投資額)も同額調整する。
-          // こうすることで 累積収益(評価額-元本) と 年間累積損益 は変動せず、評価金額だけが変わる。
-          let oldPrincipalAdj = 0;
-          if (editIndex >= 0 && item.history[editIndex]) {
-            const oldEntry = item.history[editIndex];
-            if (oldEntry.reasonType === '入金' || oldEntry.reasonType === '出金' || oldEntry.reasonType === '振替') {
-              oldPrincipalAdj = oldEntry.investment || 0;
-            }
-          }
-          item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) - oldPrincipalAdj + calcDiffVal);
-        } else if (prevReasonType === '出金') {
-          calcDiffVal = newAmount;
-          calculatedCurrentAmount = newAmount;
-        } else {
-          calcDiffVal = newAmount - prevAmount;
-          calculatedCurrentAmount = newAmount;
+        // 出金（マイナス振替含む）は比例配分で元本分と実現損益分に分ける
+        if (newInvestment < 0) {
+          newRealized = splitWithdrawal(baseC, prevAmount, -newInvestment).realizedPart;
         }
-      } else {
-        calcDiffVal = (newReasonType === '入金' || newReasonType === '出金') ? newAmount : (newAmount - prevAmount);
-        calculatedCurrentAmount = newAmount;
-      }
+        item.cumulativeInvestment = Math.max(0, baseC + newInvestment + newRealized);
+        item.totalRealized = (item.totalRealized || 0) - oldR + newRealized;
 
-      const historyAmountToStore = (item.category === '副業状況' && (newReasonType === '入金' || newReasonType === '出金' || newReasonType === '振替')) 
-        ? calculatedCurrentAmount 
-        : newAmount;
-
-      if (editIndex >= 0) {
-        if (item.category !== '副業状況') {
-          const oldInvestment = item.history[editIndex].investment || 0;
-          const diffInvestment = newInvestment - oldInvestment;
-          item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) + diffInvestment);
-        }
-
-        item.history[editIndex] = { 
-          date: newDate, 
-          amount: historyAmountToStore, 
-          investment: item.category === '副業状況' ? calcDiffVal : newInvestment, 
-          reasonType: newReasonType, 
-          note: newNote 
+        const entry = {
+          date: newDate,
+          amount: newAmount,
+          investment: newInvestment,
+          realized: newRealized,
+          flowV2: true,
+          reasonType: newReasonType,
+          note: newNote
         };
-        showToast('履歴を修正しました！');
-      } else {
-        if (item.category !== '副業状況') {
-          item.cumulativeInvestment = (item.cumulativeInvestment || 0) + newInvestment;
+        if (editIndex >= 0) {
+          item.history[editIndex] = entry;
+          showToast('履歴を修正しました！');
+        } else {
+          item.history.unshift(entry);
+          showToast('データを追加しました！');
         }
-
-        item.history.unshift({ 
-          date: newDate, 
-          amount: historyAmountToStore, 
-          investment: item.category === '副業状況' ? calcDiffVal : newInvestment, 
-          reasonType: newReasonType, 
-          note: newNote 
-        });
-        showToast('データを追加しました！');
+      } else {
+        // 銀行預金など: 従来どおり
+        const calcDiffVal = (newReasonType === '入金' || newReasonType === '出金') ? newAmount : (newAmount - prevAmount);
+        if (editIndex >= 0) {
+          const oldInvestment = item.history[editIndex].investment || 0;
+          item.cumulativeInvestment = Math.max(0, (item.cumulativeInvestment || 0) + (newInvestment - oldInvestment));
+          item.history[editIndex] = { date: newDate, amount: newAmount, investment: newInvestment, reasonType: newReasonType, note: newNote };
+          showToast('履歴を修正しました！');
+        } else {
+          item.cumulativeInvestment = (item.cumulativeInvestment || 0) + newInvestment;
+          item.history.unshift({ date: newDate, amount: newAmount, investment: newInvestment, reasonType: newReasonType, note: newNote });
+          showToast('データを追加しました！');
+        }
       }
 
       item.history.sort((a, b) => new Date(b.date) - new Date(a.date));
-      
+
       item.current = item.history[0].amount;
       document.getElementById('input-cumulative-income').value = formatNumberWithCommas(item.cumulativeInvestment || 0);
 
@@ -5220,6 +5218,7 @@
             <div class="tile-value">${amtStr}</div>
             <div class="tile-diff">${renderDiffHtml(diffVal, diffPct)}</div>
           </div>
+          ${(item.totalRealized) ? `<div style="display: flex; justify-content: space-between; align-items: center;"><span class="badge-year-cumulative">通算累積</span><div class="tile-diff">${renderDiffHtml(calcTotalCumulativeProfit(item), 0, true)}</div></div>` : ''}
           ${monthlyStripHtml(item)}
         `;
         tsumitateGrid.appendChild(tile);
@@ -5268,7 +5267,7 @@
             <div class="tile-value" style="color:${monthlyColor};">${displayAmount}</div>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span class="badge-year-cumulative">年間累積</span>
+            <span class="badge-year-cumulative">通算累積</span>
             <div class="tile-diff">${renderDiffHtml(diffVal, diffPct, false)}</div>
           </div>
           ${monthlyStripHtml(item)}
