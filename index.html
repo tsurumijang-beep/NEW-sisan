@@ -4622,9 +4622,15 @@
         else hint.style.display = 'none';
       }
       if (isFlow && input.dataset.touched !== '1') {
-        const amt = parseFormattedNumber(document.getElementById('input-amount').value);
-        const prev = (item.history && item.history[0]) ? item.history[0].amount : 0;
-        if (!isNaN(amt)) input.value = formatNumberWithCommas(Math.abs(amt - prev));
+        const monthly = item.monthlyInvestment || 0;
+        if (reason === '入金' && monthly > 0) {
+          // 月額積立が設定されている資産は、入金額の初期値を月額にする（差額で自動入力すると価格変動分が混ざるため）
+          input.value = formatNumberWithCommas(monthly);
+        } else {
+          const amt = parseFormattedNumber(document.getElementById('input-amount').value);
+          const prev = (item.history && item.history[0]) ? item.history[0].amount : 0;
+          if (!isNaN(amt)) input.value = formatNumberWithCommas(Math.abs(amt - prev));
+        }
       }
     }
 
