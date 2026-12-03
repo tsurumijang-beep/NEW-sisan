@@ -2192,7 +2192,7 @@
       ideco: { name: '② 楽天iDeCo', category: '積立投資', assetDivision: '年金/iDeCo', current: 1026743, cumulativeInvestment: 1000000, dailyInvestment: 0, monthlyInvestment: 23000, issueNote: '', history: [{date: '2026-05-01', amount: 1000000, investment: 1000000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 1026743, investment: 23000, reasonType: '入金', note: '8月'}] },
       moomoo: { name: '③ MOOMOO証券', category: '積立投資', assetDivision: '米国株', current: 1244330, cumulativeInvestment: 1100000, dailyInvestment: 0, monthlyInvestment: 50000, issueNote: '', history: [{date: '2026-05-01', amount: 1100000, investment: 1100000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 1244330, investment: 80000, reasonType: '入金', note: '8月'}] },
       jfx: { name: '④ JFX高金利積立', category: '積立投資', assetDivision: 'FX/高金利', current: 1200377, cumulativeInvestment: 1150000, dailyInvestment: 0, monthlyInvestment: 0, issueNote: '', history: [{date: '2026-05-01', amount: 1150000, investment: 1150000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 1200377, investment: 430000, reasonType: '入金', note: '8月'}] },
-      gmo: { name: '⑤ GMOコイン', category: '積立投資', assetDivision: '暗号資産', current: 790990, cumulativeInvestment: 750000, dailyInvestment: 500, monthlyInvestment: 15000, issueNote: '', history: [{date: '2026-05-01', amount: 750000, investment: 750000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 790990, investment: 50000, reasonType: '入金', note: '8月'}] },
+      gmo: { name: '⑤ Coincheck', category: '積立投資', assetDivision: '暗号資産', current: 790990, cumulativeInvestment: 750000, dailyInvestment: 0, monthlyInvestment: 60000, issueNote: '', history: [{date: '2026-05-01', amount: 750000, investment: 750000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 790990, investment: 50000, reasonType: '入金', note: '8月'}] },
       melcoin: { name: '⑥ メルコイン', category: '積立投資', assetDivision: '暗号資産', current: 26293, cumulativeInvestment: 25000, dailyInvestment: 0, monthlyInvestment: 5000, issueNote: '', history: [{date: '2026-06-01', amount: 25000, investment: 25000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 26293, investment: 5000, reasonType: '入金', note: '8月'}] },
       gold: { name: '⑦ GOLD投資', category: '積立投資', assetDivision: 'コモディティ', current: 500000, cumulativeInvestment: 500000, dailyInvestment: 0, monthlyInvestment: 10000, issueNote: '', history: [{date: '2026-05-01', amount: 500000, investment: 500000, reasonType: '入金', note: '初回'}, {date: '2026-08-01', amount: 500000, investment: 500000, reasonType: '入金', note: '8月'}] },
       paypay_pt: { name: '⑧ PAYPAYポイント', category: '積立投資', assetDivision: 'ポイント', current: 18400, cumulativeInvestment: 0, dailyInvestment: 0, monthlyInvestment: 0, issueNote: '', history: [{date: '2026-07-01', amount: 16200, investment: 0, reasonType: '収益', note: '初回'}] },
@@ -2385,6 +2385,7 @@
         }
       }
 
+      migrateGmoToCoincheck();
       initCharts();
       updateDashboard();
       renderSidebarMenu();
@@ -4622,6 +4623,35 @@
         const prev = (item.history && item.history[0]) ? item.history[0].amount : 0;
         if (!isNaN(amt)) input.value = formatNumberWithCommas(Math.abs(amt - prev));
       }
+    }
+
+    window.updateFlowField = updateFlowField;
+    window.updateDiffCalcDisplay = updateDiffCalcDisplay;
+
+    /* ===== ⑤ GMOコイン → Coincheck / ⑬ GMO COIN FX売買 → GMOコインFX 表記変更（初回ロード時に一度だけ自動適用） ===== */
+    function migrateGmoToCoincheck() {
+      let changed = false;
+      for (let key in appData) {
+        const item = appData[key];
+        if (!item || !item.name) continue;
+        if (item.category === '積立投資' && !item.coincheckMigrated) {
+          if (item.name.includes('GMOコイン') || item.name.includes('コインチェック')) {
+            item.name = item.name.replace('GMOコイン', 'Coincheck').replace('コインチェック', 'Coincheck');
+            item.dailyInvestment = 0;
+            item.monthlyInvestment = 60000;
+            item.coincheckMigrated = true;
+            changed = true;
+          }
+        }
+        if (item.category === '副業状況' && !item.gmoFxRenamed) {
+          if (item.name.includes('GMO COIN FX')) {
+            item.name = item.name.replace('GMO COIN FX売買', 'GMOコインFX').replace('GMO COIN FX', 'GMOコインFX');
+            item.gmoFxRenamed = true;
+            changed = true;
+          }
+        }
+      }
+      if (changed) saveData();
     }
 
     function calcMonthlyFlow(item) {
