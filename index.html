@@ -4614,18 +4614,22 @@
       const isFlow = (reason === '入金' || reason === '出金' || reason === '振替');
       group.style.display = isFlow ? 'flex' : 'none';
       if (label) label.textContent = reason === '入金' ? '入金額' : (reason === '出金' ? '出金額' : '振替額（+で入金 / -で出金）');
+      const dailyInv = item.dailyInvestment || 0;
       if (hint) {
         const monthly = item.monthlyInvestment || 0;
-        const daily = item.dailyInvestment || 0;
-        if (!isFlow && monthly > 0) { hint.textContent = `ヒント: この資産は毎月 ¥${monthly.toLocaleString()} の積立予定です。入金した日は区分「入金」を選んでください。`; hint.style.display = 'block'; }
-        else if (!isFlow && daily > 0) { hint.textContent = `毎日 ¥${daily.toLocaleString()} の積立は、前回登録日からの日数分が自動で入金として計算されます。`; hint.style.display = 'block'; }
+        // 自動案内は毎日投資額が設定されている資産でのみ表示する
+        if (dailyInv > 0 && !isFlow && monthly > 0) { hint.textContent = `ヒント: この資産は毎月 ¥${monthly.toLocaleString()} の積立予定です。入金した日は区分「入金」を選んでください。`; hint.style.display = 'block'; }
+        else if (dailyInv > 0 && !isFlow) { hint.textContent = `毎日 ¥${dailyInv.toLocaleString()} の積立は、前回登録日からの日数分が自動で入金として計算されます。`; hint.style.display = 'block'; }
         else hint.style.display = 'none';
       }
-      if (isFlow && input.dataset.touched !== '1') {
-        const monthly = item.monthlyInvestment || 0;
-        if (reason === '入金' && monthly > 0) {
-          // 月額積立が設定されている資産は、入金額の初期値を月額にする（差額で自動入力すると価格変動分が混ざるため）
-          input.value = formatNumberWithCommas(monthly);
+      const editIdxEl = document.getElementById('edit-history-index');
+      const isEditing = editIdxEl && parseInt(editIdxEl.value) >= 0;
+      if (isFlow && !isEditing && input.dataset.touched !== '1') {
+        // 入金額の自動入力は毎日投資額がある資産のみ。0の資産は手入力（空欄スタート）
+        if (dailyInv <= 0) {
+          input.value = '';
+        } else if (reason === '入金' && (item.monthlyInvestment || 0) > 0) {
+          input.value = formatNumberWithCommas(item.monthlyInvestment);
         } else {
           const amt = parseFormattedNumber(document.getElementById('input-amount').value);
           const prev = (item.history && item.history[0]) ? item.history[0].amount : 0;
