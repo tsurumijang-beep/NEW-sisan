@@ -1428,7 +1428,7 @@
         <div class="kpi-grid" id="analysis-kpis"></div>
 
         <div class="analysis-grid">
-          <div class="analysis-card" style="margin-bottom: 0;">
+          <div class="analysis-card" id="analysis-card-alloc" style="margin-bottom: 0;">
             <div class="card-title">
               <span><i class="fa-solid fa-chart-pie"></i> 資産配分</span>
               <span>
@@ -1444,7 +1444,7 @@
             </div>
           </div>
 
-          <div class="analysis-card" style="margin-bottom: 0;">
+          <div class="analysis-card" id="analysis-card-movers" style="margin-bottom: 0;">
             <div class="card-title"><span><i class="fa-solid fa-arrow-trend-up"></i> 週間変動（前週比）</span></div>
             <div id="analysis-movers"></div>
             <p style="font-size: 0.72rem; color: var(--text-sub); margin-top: 8px;">バーは前週比の増減額を表します（右＝増加／左＝減少）。積立を含む増減です。内訳は下の詳細表で確認できます。</p>
@@ -2871,13 +2871,17 @@
           const targets = [
             ['summary', 'dash-card-summary'],
             ['trend', 'dash-card-trend'],
-            ['tsumitate', 'dash-card-tsumitate'],
             ['sidejob', 'dash-card-sidejob'],
             ['bank', 'dash-card-bank'],
             ['memo', 'dash-card-memo'],
             ['goal', 'dashboard-goal-strip']
           ];
           const images = {};
+          // 16カード画像（1280×670）も含める。積立投資カード単体のキャプチャはこれと重なるため省略
+          try {
+            const cards16 = await buildCardsImageDataUrl();
+            if (cards16) images.cards16 = cards16;
+          } catch (e) { /* 失敗してもバックアップは続行 */ }
           for (const [key, id] of targets) {
             const el = document.getElementById(id);
             if (!el || el.offsetHeight === 0) continue;
@@ -2891,6 +2895,34 @@
               });
             } catch (e) { /* 1枚失敗してもバックアップは続行 */ }
           }
+          // 分析・週次レビューの資産配分／週間変動も含める（非表示ビューを一時的に裏側で表示して撮影）
+          try {
+            const analysisSection = document.getElementById('view-analysis');
+            if (analysisSection) {
+              const wasActive = analysisSection.classList.contains('active');
+              const prevStyle = analysisSection.getAttribute('style') || '';
+              if (!wasActive) {
+                const w = Math.max(document.documentElement.clientWidth || 1280, 900);
+                analysisSection.style.cssText = `display:flex; flex-direction:column; position:fixed; left:0; top:0; z-index:-1; pointer-events:none; width:${w}px; height:auto; overflow:visible; background:#eef2f7;`;
+              }
+              if (typeof renderAnalysis === 'function') renderAnalysis();
+              await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
+              for (const [key, id] of [['alloc', 'analysis-card-alloc'], ['movers', 'analysis-card-movers']]) {
+                const el = document.getElementById(id);
+                if (!el || el.offsetHeight === 0) continue;
+                try {
+                  images[key] = await htmlToImage.toJpeg(el, {
+                    quality: 0.85,
+                    pixelRatio: 1.5,
+                    backgroundColor: '#eef2f7',
+                    cacheBust: true,
+                    filter: (node) => !(node.tagName === 'I' && node.classList && [...node.classList].some(c => c.startsWith('fa-')))
+                  });
+                } catch (e) { /* 1枚失敗してもバックアップは続行 */ }
+              }
+              if (!wasActive) analysisSection.style.cssText = prevStyle;
+            }
+          } catch (e) { /* 分析キャプチャ失敗でもバックアップは続行 */ }
           captureCount = Object.keys(images).length;
           if (captureCount) {
             backupData.captures = { capturedAt: new Date().toISOString(), images };
@@ -5766,7 +5798,7 @@
     }
 
     /* ===== 16カード画像 (1280×670) ダウンロード ===== */
-    window.downloadCardsImage = async function() {
+    async function buildCardsImageDataUrl() {
       const grids = ['dashboard-tsumitate-grid', 'dashboard-sidejob-grid', 'dashboard-bank-grid'].map(id => document.getElementById(id));
       const collect = () => { const t = []; grids.forEach(g => { if (g) t.push(...g.children); }); return t; };
       let tiles = collect();
@@ -5776,9 +5808,7 @@
         renderDashboardGrids();
         tiles = collect();
       }
-      if (tiles.length === 0) { showToast('カードが見つかりません'); return; }
-      if (!window.htmlToImage) { showToast('画像ライブラリの読み込みに失敗しました'); return; }
-      showToast('カード画像を作成しています...');
+      if (tiles.length === 0 || !window.htmlToImage) return null;
       const pastels = [
         'linear-gradient(145deg, #ffffff, #ffc9c9)', 'linear-gradient(145deg, #ffffff, #bbf7d0)',
         'linear-gradient(145deg, #ffffff, #bae6fd)', 'linear-gradient(145deg, #ffffff, #e9d5ff)',
@@ -5831,21 +5861,26 @@
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(shot, 0, 0, 1280, 670);
-        const blob = await new Promise(res => out.toBlob(res, 'image/png'));
-        if (!blob) throw new Error('blob');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `cards_1280x670_${new Date().toISOString().slice(0, 10)}.png`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        showToast('16項目のカード画像をダウンロードしました');
+        return out.toDataURL('image/png');
       } catch (e) {
-        showToast('画像の作成に失敗しました');
+        return null;
       } finally {
         cap.remove();
       }
+    };
+
+    window.downloadCardsImage = async function() {
+      if (!window.htmlToImage) { showToast('画像ライブラリの読み込みに失敗しました'); return; }
+      showToast('カード画像を作成しています...');
+      const dataUrl = await buildCardsImageDataUrl();
+      if (!dataUrl) { showToast('画像の作成に失敗しました'); return; }
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `cards_1280x670_${new Date().toISOString().slice(0, 10)}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('16項目のカード画像をダウンロードしました');
     };
 
     function renderBankGrid() {
