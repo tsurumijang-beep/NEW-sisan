@@ -1318,7 +1318,7 @@
             <div class="asset-list-mini" id="dashboard-asset-list"></div>
           </div>
           <div class="splitter-h" id="split-summary-trend" title="ドラッグで高さ調整（ダブルクリックでリセット）"></div>
-          <div class="card" style="flex: 1; min-height: 250px;">
+          <div class="card" id="dash-card-trend" style="flex: 1; min-height: 250px;">
             <div class="card-title">
               <span>全資産の推移 (総資産)</span>
               <div id="trend-filter-container" style="width: 140px;"></div>
@@ -1339,7 +1339,7 @@
         <div class="splitter-v" id="split-col-1" title="ドラッグで幅調整（ダブルクリックでリセット）"></div>
 
         <div class="dashboard-column" style="grid-row: span 1; height: 100%;">
-          <div class="card" style="flex: 1; min-height: 0;">
+          <div class="card" id="dash-card-tsumitate" style="flex: 1; min-height: 0;">
             <div class="card-title">
               <span>積立投資</span>
               <div style="display:flex; gap:6px; align-items:center;">
@@ -1367,7 +1367,7 @@
           </div>
           <div class="splitter-h" id="split-bank-memo" title="ドラッグで高さ調整（ダブルクリックでリセット）"></div>
 
-          <div class="memo-card">
+          <div class="memo-card" id="dash-card-memo">
             <div class="card-title" style="color: #854d0e; border-bottom-color: rgba(217, 119, 6, 0.2); margin-bottom: 2px;">
               <span><i class="fa-solid fa-note-sticky" style="color: #d97706; margin-right: 4px;"></i>メモ</span>
               <div class="memo-actions-group">
@@ -1491,7 +1491,9 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
               <div>
                 <span style="font-size: 0.95rem; font-weight: bold; color: var(--primary-color);"><i class="fa-solid fa-table-cells"></i> 余力資産計算</span>
-                <span style="font-size: 0.72rem; color: var(--text-sub); margin-left: 6px;">セル入力・項目名直接編集・自動計算</span>
+                <select id="select-surplus-year" class="lang-select" onchange="changeSurplusYear(this.value)" title="年度を選択（翌年を選ぶと新しい年度の表を作成）"></select>
+                <span style="font-size: 0.72rem; color: var(--text-sub); margin-left: 6px;">セル入力・項目名直接編集・自動計算・自動保存</span>
+                <span id="surplus-autosave-status" style="font-size: 0.68rem; color: #16a34a; margin-left: 6px;"></span>
               </div>
               <div class="export-buttons" style="margin-bottom: 0;">
                 <button class="btn-export" style="background:#0284c7; padding:4px 8px; font-size:0.7rem;" onclick="saveSurplusTableData()"><i class="fa-solid fa-floppy-disk"></i> 保存</button>
@@ -1513,21 +1515,7 @@
               <div class="summary-pastel-card">
                 <div class="summary-card-header">
                   <span><i class="fa-solid fa-coins" style="color:#0284c7;"></i> <span id="summary-target-month-title">今月の総収支</span></span>
-                  <select id="select-summary-month" class="lang-select" onchange="changeSummaryMonth(this.value)">
-                    <option value="latest" selected>最新</option>
-                    <option value="1">2026年1月</option>
-                    <option value="2">2026年2月</option>
-                    <option value="3">2026年3月</option>
-                    <option value="4">2026年4月</option>
-                    <option value="5">2026年5月</option>
-                    <option value="6">2026年6月</option>
-                    <option value="7">2026年7月</option>
-                    <option value="8">2026年8月</option>
-                    <option value="9">2026年9月</option>
-                    <option value="10">2026年10月</option>
-                    <option value="11">2026年11月</option>
-                    <option value="12">2026年12月</option>
-                  </select>
+                  <select id="select-summary-month" class="lang-select" onchange="changeSummaryMonth(this.value)"></select>
                 </div>
                 <div class="summary-stat-row bg-inc">
                   <span>総収入 (収入合計)</span>
@@ -2255,7 +2243,6 @@
     };
 
     const initialSurplusRows = [
-      { id: 'latest', label: '最新', rakuten: 551724, paypay: 133651, mercari: 14265, resona: 20001, fx: -44101, cardRakuten: 105679, cardPaypay: 111904, cardAmazon: 8866, loan: 30000, rent: 43000 },
       { id: '1', label: '2026年1月', rakuten: 330000, paypay: 0, mercari: 12805, resona: 79291, fx: 3194, cardRakuten: 29641, cardPaypay: 37822, cardAmazon: 10064, loan: 30000, rent: 43000 },
       { id: '2', label: '2026年2月', rakuten: 0, paypay: 0, mercari: 20000, resona: 0, fx: 0, cardRakuten: 45934, cardPaypay: 62242, cardAmazon: 21271, loan: 30000, rent: 43000 },
       { id: '3', label: '2026年3月', rakuten: 520000, paypay: 0, mercari: 20000, resona: 0, fx: 0, cardRakuten: 105679, cardPaypay: 111904, cardAmazon: 8866, loan: 30000, rent: 43000 },
@@ -2272,6 +2259,8 @@
 
     let surplusHeaders = {};
     let surplusTableData = [];
+    let surplusYearsData = {}; // { '2026': { headers, rows }, '2027': {...} }
+    let surplusCurrentYear = String(new Date().getFullYear());
     let quickLinksData = [];
     let appData = {};
     let activeItemKey = null;
@@ -2408,6 +2397,106 @@
     }
 
     /* 엑셀형 余力資産計算 렌더링 */
+    /* ===== 余力資産計算: 年度別データ・年度プルダウン・自動保存 ===== */
+    function makeSurplusYearRows(year) {
+      return Array.from({ length: 12 }, (_, i) => ({
+        id: String(i + 1), label: `${year}年${i + 1}月`,
+        rakuten: 0, paypay: 0, mercari: 0, resona: 0, fx: 0,
+        cardRakuten: 0, cardPaypay: 0, cardAmazon: 0, loan: 0, rent: 0
+      }));
+    }
+
+    function buildSurplusYearSelect() {
+      const sel = document.getElementById('select-surplus-year');
+      if (!sel) return;
+      const years = new Set(Object.keys(surplusYearsData).map(Number));
+      const nowY = new Date().getFullYear();
+      years.add(nowY);
+      years.add(nowY + 1); // 翌年は常に選べる（選ぶとその年度の表を自動作成）
+      sel.innerHTML = [...years].sort((a, b) => a - b)
+        .map(y => `<option value="${y}">${y}年</option>`).join('');
+      sel.value = surplusCurrentYear;
+    }
+
+    function buildSummaryMonthOptions() {
+      const sel = document.getElementById('select-summary-month');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = Array.from({ length: 12 }, (_, i) =>
+        `<option value="${i + 1}">${surplusCurrentYear}年${i + 1}月</option>`).join('');
+      sel.value = (prev && prev !== 'latest') ? prev : getCurrentMonthRowId();
+    }
+
+    // 旧形式（headers/rowsのみ）・新形式（years）のどちらからでも年度別データに正規化する。最新行は除去。
+    function normalizeSurplusYears(headers, rows, years, currentYear) {
+      const stripLatest = (rs) => (Array.isArray(rs) ? rs.filter(r => r && r.id !== 'latest') : []);
+      surplusYearsData = {};
+      if (years && typeof years === 'object') {
+        for (const [y, v] of Object.entries(years)) {
+          if (v && v.headers && Array.isArray(v.rows)) {
+            surplusYearsData[y] = { headers: v.headers, rows: stripLatest(v.rows) };
+          }
+        }
+      }
+      if (!Object.keys(surplusYearsData).length) {
+        const m = /(\d{4})/.exec((headers && headers.yearTitle) || '');
+        const y = m ? m[1] : String(new Date().getFullYear());
+        surplusYearsData = { [y]: { headers, rows: stripLatest(rows) } };
+        currentYear = y;
+      }
+      surplusCurrentYear = (currentYear && surplusYearsData[String(currentYear)])
+        ? String(currentYear)
+        : Object.keys(surplusYearsData).sort().pop();
+      surplusHeaders = surplusYearsData[surplusCurrentYear].headers;
+      surplusTableData = surplusYearsData[surplusCurrentYear].rows;
+    }
+
+    let surplusAutoSaveTimer = null;
+    function scheduleSurplusAutoSave(immediate = false) {
+      cacheSurplusLocal();
+      const run = async () => {
+        surplusYearsData[surplusCurrentYear] = { headers: surplusHeaders, rows: surplusTableData };
+        const ok = await persistSurplusData({
+          headers: surplusHeaders, rows: surplusTableData,
+          years: surplusYearsData, currentYear: surplusCurrentYear
+        });
+        const el = document.getElementById('surplus-autosave-status');
+        if (el) {
+          const now = new Date();
+          el.textContent = ok
+            ? `自動保存済み ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+            : '自動保存に失敗（ブラウザ内のみ保存）';
+          el.style.color = ok ? '#16a34a' : '#dc2626';
+        }
+      };
+      if (immediate) {
+        if (surplusAutoSaveTimer) clearTimeout(surplusAutoSaveTimer);
+        run();
+        return;
+      }
+      if (surplusAutoSaveTimer) clearTimeout(surplusAutoSaveTimer);
+      surplusAutoSaveTimer = setTimeout(run, 800);
+    }
+
+    window.changeSurplusYear = function(year) {
+      year = String(year);
+      if (!year || year === surplusCurrentYear) { buildSurplusYearSelect(); return; }
+      surplusYearsData[surplusCurrentYear] = { headers: surplusHeaders, rows: surplusTableData };
+      if (!surplusYearsData[year]) {
+        const headers = JSON.parse(JSON.stringify(surplusHeaders));
+        headers.yearTitle = `${year}年`;
+        surplusYearsData[year] = { headers, rows: makeSurplusYearRows(year) };
+      }
+      surplusCurrentYear = year;
+      surplusHeaders = surplusYearsData[year].headers;
+      surplusTableData = surplusYearsData[year].rows;
+      buildSurplusYearSelect();
+      renderSurplusExcelTable();
+      setSummaryMonthToCurrent();
+      updateSurplusSummaryCards();
+      scheduleSurplusAutoSave(true);
+    };
+
     function renderSurplusExcelTable() {
       const thead = document.getElementById('surplus-calc-table-head');
       const tbody = document.getElementById('surplus-calc-table-body');
@@ -2465,16 +2554,14 @@
 
       tbody.innerHTML = '';
       surplusTableData.forEach((row, idx) => {
-        const isLatest = row.id === 'latest';
         const tr = document.createElement('tr');
-        if (isLatest) tr.className = 'surplus-row-latest';
 
         const incTotal = (row.rakuten || 0) + (row.paypay || 0) + (row.mercari || 0) + (row.resona || 0) + (row.fx || 0);
         const expTotal = (row.cardRakuten || 0) + (row.cardPaypay || 0) + (row.cardAmazon || 0) + (row.loan || 0) + (row.rent || 0);
         const surplus = incTotal - expTotal;
 
         tr.innerHTML = `
-          <td class="text-center" style="font-weight:bold; background:${isLatest ? '#fecdd3' : '#f8fafc'};">
+          <td class="text-center" style="font-weight:bold; background:#f8fafc;">
             <input type="text" class="header-input" style="text-align:center; font-weight:bold;" value="${row.label}" oninput="handleRowLabelInput(${idx}, this.value)">
           </td>
           <td class="surplus-cell-income">${renderExcelInput(idx, 'rakuten', row.rakuten)}</td>
@@ -2494,6 +2581,8 @@
         tbody.appendChild(tr);
       });
 
+      buildSurplusYearSelect();
+      buildSummaryMonthOptions();
       updateSurplusSummaryCards();
     }
 
@@ -2504,6 +2593,7 @@
         surplusHeaders[section][key] = value;
       }
       updateSummaryCardLabels();
+      scheduleSurplusAutoSave();
     };
 
     window.handleRowLabelInput = function(rowIndex, value) {
@@ -2511,6 +2601,7 @@
         surplusTableData[rowIndex].label = value;
       }
       updateSurplusSummaryCards();
+      scheduleSurplusAutoSave();
     };
 
     function renderExcelInput(rowIndex, field, value) {
@@ -2537,6 +2628,7 @@
       if (surplusEl) surplusEl.textContent = `¥${surplus.toLocaleString()}`;
 
       updateSurplusSummaryCards();
+      scheduleSurplusAutoSave();
     };
 
     /* ===== 余力資産計算: Firebase(Firestore assets/surplusCalc) 保存・読み込み ===== */
@@ -2550,8 +2642,13 @@
     }
 
     function cacheSurplusLocal() {
+      if (surplusCurrentYear) {
+        surplusYearsData[surplusCurrentYear] = { headers: surplusHeaders, rows: surplusTableData };
+      }
       localStorage.setItem('surplus_calc_table_headers_data', JSON.stringify(surplusHeaders));
       localStorage.setItem('surplus_calc_table_excel_data', JSON.stringify(surplusTableData));
+      localStorage.setItem('surplus_calc_years_data', JSON.stringify(surplusYearsData));
+      localStorage.setItem('surplus_calc_current_year', surplusCurrentYear);
     }
 
     // headers / rows / memo のうち渡したものだけを merge で保存 (他の項目は上書きしない)
@@ -2570,6 +2667,8 @@
     async function loadSurplusData() {
       const localHeaders = readLocalJSON('surplus_calc_table_headers_data');
       const localRows = readLocalJSON('surplus_calc_table_excel_data');
+      const localYears = readLocalJSON('surplus_calc_years_data');
+      const localCurrentYear = localStorage.getItem('surplus_calc_current_year') || null;
       const localMemo = localStorage.getItem('surplus_calc_memo_data') || '';
       const localPlan = readLocalJSON('surplus_monthly_plan_data');
       const initHeaders = () => JSON.parse(JSON.stringify(initialSurplusHeaders));
@@ -2580,21 +2679,23 @@
         const snap = await getDoc(doc(db, "assets", "surplusCalc"));
         if (snap.exists()) {
           const d = snap.data();
-          surplusHeaders = (d.headers && d.headers.row1) ? d.headers : (localHeaders || initHeaders());
-          surplusTableData = (Array.isArray(d.rows) && d.rows.length) ? d.rows : (localRows || initRows());
+          normalizeSurplusYears(
+            (d.headers && d.headers.row1) ? d.headers : (localHeaders || initHeaders()),
+            (Array.isArray(d.rows) && d.rows.length) ? d.rows : (localRows || initRows()),
+            d.years || localYears,
+            d.currentYear || localCurrentYear
+          );
           memoText = (typeof d.memo === 'string') ? d.memo : localMemo;
           monthlyPlanManual = Array.isArray(d.monthlyPlan) ? sanitizePlanRows(d.monthlyPlan) : null;
         } else {
           // 初回: ブラウザに保存済みのデータがあればFirebaseへ移行、無ければ初期値で作成
-          surplusHeaders = localHeaders || initHeaders();
-          surplusTableData = localRows || initRows();
+          normalizeSurplusYears(localHeaders || initHeaders(), localRows || initRows(), localYears, localCurrentYear);
           monthlyPlanManual = Array.isArray(localPlan) ? sanitizePlanRows(localPlan) : null;
-          await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData, memo: localMemo, monthlyPlan: monthlyPlanManual });
+          await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData, years: surplusYearsData, currentYear: surplusCurrentYear, memo: localMemo, monthlyPlan: monthlyPlanManual });
         }
       } catch (e) {
         console.error("Firebase 余力資産計算 読み込みエラー、ローカルデータを使用:", e);
-        surplusHeaders = localHeaders || initHeaders();
-        surplusTableData = localRows || initRows();
+        normalizeSurplusYears(localHeaders || initHeaders(), localRows || initRows(), localYears, localCurrentYear);
         monthlyPlanManual = Array.isArray(localPlan) ? sanitizePlanRows(localPlan) : null;
       }
 
@@ -2605,12 +2706,14 @@
       localStorage.setItem('surplus_calc_memo_data', memoText);
       const memoEl = document.getElementById('surplus-calc-memo');
       if (memoEl) memoEl.value = memoText;
+      buildSurplusYearSelect();
+      buildSummaryMonthOptions();
       setSummaryMonthToCurrent();
     }
 
     window.saveSurplusTableData = async function() {
       cacheSurplusLocal();
-      const ok = await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData });
+      const ok = await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData, years: surplusYearsData, currentYear: surplusCurrentYear });
       showToast(ok
         ? '項目名と余力資産計算のデータをFirebaseに保存しました！'
         : 'Firebaseへの保存に失敗しました。このブラウザ内にのみ保存されています。');
@@ -2619,10 +2722,14 @@
     window.resetSurplusTableData = async function() {
       if (!confirm('項目名および入力内容を初期データに戻しますか？')) return;
       surplusHeaders = JSON.parse(JSON.stringify(initialSurplusHeaders));
-      surplusTableData = JSON.parse(JSON.stringify(initialSurplusRows));
+      surplusHeaders.yearTitle = `${surplusCurrentYear}年`;
+      surplusTableData = (surplusCurrentYear === '2026')
+        ? JSON.parse(JSON.stringify(initialSurplusRows))
+        : makeSurplusYearRows(surplusCurrentYear);
+      surplusYearsData[surplusCurrentYear] = { headers: surplusHeaders, rows: surplusTableData };
       cacheSurplusLocal();
       renderSurplusExcelTable();
-      const ok = await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData });
+      const ok = await persistSurplusData({ headers: surplusHeaders, rows: surplusTableData, years: surplusYearsData, currentYear: surplusCurrentYear });
       showToast(ok ? '初期値にリセットしました。' : '初期値にリセットしましたが、Firebaseへの保存に失敗しました。');
     };
 
@@ -2660,10 +2767,10 @@
       showToast(ok ? 'メモを削除しました。' : 'メモを削除しましたが、Firebaseへの反映に失敗しました。');
     };
 
-    /* 今日の月に対応する行ID('1'〜'12')。該当行が無ければ 'latest' */
+    /* 今日の月に対応する行ID('1'〜'12')。該当行が無ければ '1' */
     function getCurrentMonthRowId() {
       const id = String(new Date().getMonth() + 1);
-      return surplusTableData.some(r => r.id === id) ? id : 'latest';
+      return surplusTableData.some(r => r.id === id) ? id : '1';
     }
 
     function setSummaryMonthToCurrent() {
@@ -2744,16 +2851,52 @@
       return `<${dateStr.substring(5, 7)}${dateStr.substring(8, 10)}>`;
     }
 
-    window.exportData = function() {
+    window.exportData = async function() {
       const backupData = {
         appData: appData,
         nisaHoldingsOriginal: nisaHoldingsOriginal,
         quickLinksData: quickLinksData,
         surplusHeaders: surplusHeaders,
         surplusTableData: surplusTableData,
+        surplusYears: surplusYearsData,
+        surplusCurrentYear: surplusCurrentYear,
         surplusMonthlyPlan: monthlyPlanManual,
         exportedAt: new Date().toISOString()
       };
+      // ダッシュボードの各カードのキャプチャ画像もバックアップに含める（復元時は無視される）
+      let captureCount = 0;
+      try {
+        if (window.htmlToImage) {
+          showToast('ダッシュボードをキャプチャ中…');
+          const targets = [
+            ['summary', 'dash-card-summary'],
+            ['trend', 'dash-card-trend'],
+            ['tsumitate', 'dash-card-tsumitate'],
+            ['sidejob', 'dash-card-sidejob'],
+            ['bank', 'dash-card-bank'],
+            ['memo', 'dash-card-memo'],
+            ['goal', 'dashboard-goal-strip']
+          ];
+          const images = {};
+          for (const [key, id] of targets) {
+            const el = document.getElementById(id);
+            if (!el || el.offsetHeight === 0) continue;
+            try {
+              images[key] = await htmlToImage.toJpeg(el, {
+                quality: 0.85,
+                pixelRatio: 1.5,
+                backgroundColor: '#eef2f7',
+                cacheBust: true,
+                filter: (node) => !(node.tagName === 'I' && node.classList && [...node.classList].some(c => c.startsWith('fa-')))
+              });
+            } catch (e) { /* 1枚失敗してもバックアップは続行 */ }
+          }
+          captureCount = Object.keys(images).length;
+          if (captureCount) {
+            backupData.captures = { capturedAt: new Date().toISOString(), images };
+          }
+        }
+      } catch (e) { /* キャプチャ失敗でもJSONは出す */ }
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2762,7 +2905,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast('データをJSONファイルで抽出しました！');
+      showToast(captureCount ? `キャプチャ${captureCount}枚付きでJSONバックアップを抽出しました！` : 'データをJSONファイルで抽出しました！');
     };
 
     window.importData = function(event) {
@@ -2781,13 +2924,17 @@
             }
             if (imported.quickLinksData) quickLinksData = imported.quickLinksData;
             const surplusRestore = {};
-            if (imported.surplusHeaders) {
-              surplusHeaders = imported.surplusHeaders;
+            if (imported.surplusHeaders || imported.surplusTableData || imported.surplusYears) {
+              normalizeSurplusYears(
+                imported.surplusHeaders || surplusHeaders,
+                imported.surplusTableData || surplusTableData,
+                imported.surplusYears || null,
+                imported.surplusCurrentYear || null
+              );
               surplusRestore.headers = surplusHeaders;
-            }
-            if (imported.surplusTableData) {
-              surplusTableData = imported.surplusTableData;
               surplusRestore.rows = surplusTableData;
+              surplusRestore.years = surplusYearsData;
+              surplusRestore.currentYear = surplusCurrentYear;
             }
             if (Array.isArray(imported.surplusMonthlyPlan)) {
               monthlyPlanManual = sanitizePlanRows(imported.surplusMonthlyPlan);
