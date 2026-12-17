@@ -5111,6 +5111,8 @@
           let displayName = (assetType === '投資信託') ? name : `${codeOrName} ${name}`;
           if (account.includes('一般')) {
             displayName += ` <span style="color: #dc2626; font-size: 0.7rem;">【一般】</span>`;
+          } else if (account.includes('特定')) {
+            displayName += ' 『特定口座』';
           }
 
           const parsedItem = { name: displayName, qty: qty || '-', price: curPrice || '-', eval: marketVal || '-', rate: rateStr };
