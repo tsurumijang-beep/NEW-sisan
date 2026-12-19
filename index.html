@@ -1371,7 +1371,8 @@
             <div class="card-title" style="color: #854d0e; border-bottom-color: rgba(217, 119, 6, 0.2); margin-bottom: 2px;">
               <span><i class="fa-solid fa-note-sticky" style="color: #d97706; margin-right: 4px;"></i>メモ</span>
               <div class="memo-actions-group">
-                <button onclick="exportAllBulk()" class="memo-action-btn" style="background:#0f766e;" title="JSONバックアップ＋全CSVをZIPで一括抽出"><i class="fa-solid fa-box-archive"></i> 一括抽出</button>
+                <button onclick="exportAllBulk(true)" class="memo-action-btn" style="background:#0f766e;" title="キャプチャ付きJSONバックアップ＋全CSVをZIPで一括抽出"><i class="fa-solid fa-box-archive"></i> 一括抽出（画像付）</button>
+                <button onclick="exportAllBulk(false)" class="memo-action-btn" style="background:#0369a1;" title="キャプチャなし（データのみ）JSONバックアップ＋全CSVをZIPで一括抽出"><i class="fa-solid fa-database"></i> 一括抽出（データのみ）</button>
                 <button onclick="saveDashboardMemo()" class="memo-action-btn" style="background:#f59e0b;">保存</button>
                 <button onclick="clearDashboardMemo()" class="memo-action-btn" style="background:#ef4444;">削除</button>
                 <button onclick="exportData()" class="memo-action-btn" style="background:#718096;" title="データ抽出(JSONバックアップ)"><i class="fa-solid fa-download"></i> 抽出</button>
@@ -2852,7 +2853,7 @@
       return `<${dateStr.substring(5, 7)}${dateStr.substring(8, 10)}>`;
     }
 
-    async function buildBackupData() {
+    async function buildBackupData(includeCaptures = true) {
       const backupData = {
         appData: appData,
         nisaHoldingsOriginal: nisaHoldingsOriginal,
@@ -2867,7 +2868,7 @@
       // ダッシュボードの各カードのキャプチャ画像もバックアップに含める（復元時は無視される）
       let captureCount = 0;
       try {
-        if (window.htmlToImage) {
+        if (includeCaptures && window.htmlToImage) {
           showToast('ダッシュボードをキャプチャ中…');
           const targets = [
             ['summary', 'dash-card-summary'],
@@ -3023,13 +3024,13 @@
       return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
     }
 
-    window.exportAllBulk = async function() {
+    window.exportAllBulk = async function(withCaptures = true) {
       const today = new Date().toISOString().slice(0, 10);
-      const { backupData, captureCount } = await buildBackupData();
+      const { backupData, captureCount } = await buildBackupData(withCaptures);
       try { renderAllAssetsTable(); } catch (e) {}
       try { renderAnalysis(); } catch (e) {}
       try { renderSurplusExcelTable(); } catch (e) {}
-      const files = [{ name: `backup_asset_system_${today}.json`, text: JSON.stringify(backupData, null, 2) }];
+      const files = [{ name: withCaptures ? `backup_asset_system_${today}.json` : `backup_asset_system_${today}_data.json`, text: JSON.stringify(backupData, null, 2) }];
       const addCsv = (name, build) => {
         try {
           const text = build();
@@ -3045,11 +3046,13 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `一括抽出_${today}.zip`;
+      a.download = withCaptures ? `一括抽出_${today}.zip` : `一括抽出_データのみ_${today}.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast(`一括抽出完了：${files.length}ファイル（キャプチャ${captureCount}枚付きJSON＋CSV）をZIPでダウンロードしました！`);
+      showToast(withCaptures
+        ? `一括抽出完了：${files.length}ファイル（キャプチャ${captureCount}枚付きJSON＋CSV）をZIPでダウンロードしました！`
+        : `一括抽出完了：${files.length}ファイル（データのみJSON＋CSV）をZIPでダウンロードしました！`);
     };
 
     window.importData = function(event) {
