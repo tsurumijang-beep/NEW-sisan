@@ -2128,7 +2128,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyADKizjKvIsKTMiSS6cYnZQNIc3mlL80OM",
@@ -2375,6 +2375,7 @@
         }
       }
 
+      await loadRuleImages();
       migrateGmoToCoincheck();
       migrateTotalRealized();
       initCharts();
@@ -2855,7 +2856,8 @@
 
     async function buildBackupData(includeCaptures = true) {
       const backupData = {
-        appData: appData,
+        appData: strippedAppData(),
+        ruleImages: collectRuleImages(),
         nisaHoldingsOriginal: nisaHoldingsOriginal,
         quickLinksData: quickLinksData,
         surplusHeaders: surplusHeaders,
@@ -3060,11 +3062,20 @@
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         try {
           const imported = JSON.parse(e.target.result);
           if (confirm("現在のデータをバックアップファイルの内容で上書き・復元しますか？")) {
             if (imported.appData) appData = imported.appData;
+            if (imported.ruleImages) {
+              for (const key in imported.ruleImages) {
+                if (appData[key]) appData[key].ruleImage = imported.ruleImages[key];
+              }
+            }
+            persistedRuleImageKeys.clear();
+            await Promise.all(Object.keys(appData).map(async key => {
+              if (await persistRuleImage(key) && appData[key].ruleImage) persistedRuleImageKeys.add(key);
+            }));
             if (imported.nisaHoldingsOriginal) {
               nisaHoldingsOriginal = imported.nisaHoldingsOriginal;
               nisaHoldings = JSON.parse(JSON.stringify(nisaHoldingsOriginal));
@@ -3092,7 +3103,7 @@
               cacheSurplusLocal();
               persistSurplusData(surplusRestore);
             }
-            saveData();
+            await saveData();
             showToast('データの復元が完了しました。');
             setTimeout(() => location.reload(), 1000);
           }
@@ -3412,21 +3423,87 @@
       });
     }
 
-    async function saveData() {
-      localStorage.setItem('asset_mgmt_data_firebase', JSON.stringify(appData));
-      localStorage.setItem('rakuten_nisa_holdings_data', JSON.stringify(nisaHoldingsOriginal));
-      localStorage.setItem('custom_quick_links_data', JSON.stringify(quickLinksData));
+    /* ルール画像は項目ごとの別ドキュメント(assets/ruleImage_<key>)に分離保存する。
+       mainDataに埋め込むとFirestoreの1MiB/ドキュメント制限を超え、保存全体が失敗するため。 */
+    const persistedRuleImageKeys = new Set();
+    function ruleImageDocRef(key) { return doc(db, "assets", "ruleImage_" + key); }
+    function collectRuleImages() {
+      const map = {};
+      for (const key in appData) if (appData[key].ruleImage) map[key] = appData[key].ruleImage;
+      return map;
+    }
+    function strippedAppData() {
+      const copy = {};
+      for (const key in appData) {
+        const item = { ...appData[key] };
+        // 別ドキュメントへ保存済みの画像だけmainDataから除去（未保存分は消失防止のため残す）
+        if (persistedRuleImageKeys.has(key)) delete item.ruleImage;
+        copy[key] = item;
+      }
+      return copy;
+    }
+    async function persistRuleImage(key) {
       try {
-        const docRef = doc(db, "assets", "mainData");
-        await setDoc(docRef, appData);
+        if (appData[key] && appData[key].ruleImage) {
+          await setDoc(ruleImageDocRef(key), { image: appData[key].ruleImage, updatedAt: new Date().toISOString() });
+        } else {
+          await deleteDoc(ruleImageDocRef(key));
+        }
+        return true;
+      } catch (e) {
+        console.error("ルール画像保存エラー: ", e);
+        return false;
+      }
+    }
+    function cacheRuleImagesLocal() {
+      try { localStorage.setItem('asset_rule_images', JSON.stringify(collectRuleImages())); } catch (e) { /* 容量超過時はキャッシュなしで続行 */ }
+    }
+    async function loadRuleImages() {
+      const embedded = collectRuleImages();
+      let migrated = false;
+      await Promise.all(Object.keys(appData).map(async key => {
+        try {
+          const snap = await getDoc(ruleImageDocRef(key));
+          if (snap.exists() && snap.data().image) {
+            appData[key].ruleImage = snap.data().image;
+            persistedRuleImageKeys.add(key);
+          } else if (embedded[key]) {
+            // 旧形式(mainData埋め込み)から別ドキュメントへ移行
+            if (await persistRuleImage(key)) {
+              persistedRuleImageKeys.add(key);
+              migrated = true;
+            }
+          }
+        } catch (e) { /* 取得失敗時は埋め込み/キャッシュのまま表示 */ }
+      }));
+      if (!Object.keys(collectRuleImages()).length) {
+        try {
+          const cached = JSON.parse(localStorage.getItem('asset_rule_images') || '{}');
+          for (const key in cached) if (appData[key] && !appData[key].ruleImage) appData[key].ruleImage = cached[key];
+        } catch (e) {}
+      }
+      cacheRuleImagesLocal();
+      if (migrated) saveData();
+    }
 
-        const nisaDocRef = doc(db, "assets", "rakutenNisa");
-        await setDoc(nisaDocRef, nisaHoldingsOriginal);
-
-        const qlDocRef = doc(db, "assets", "quickLinks");
-        await setDoc(qlDocRef, { links: quickLinksData });
+    let lastSaveErrorToastAt = 0;
+    async function saveData() {
+      const stripped = strippedAppData();
+      try { localStorage.setItem('asset_mgmt_data_firebase', JSON.stringify(stripped)); } catch (e) {}
+      try { localStorage.setItem('rakuten_nisa_holdings_data', JSON.stringify(nisaHoldingsOriginal)); } catch (e) {}
+      try { localStorage.setItem('custom_quick_links_data', JSON.stringify(quickLinksData)); } catch (e) {}
+      cacheRuleImagesLocal();
+      try {
+        await setDoc(doc(db, "assets", "mainData"), stripped);
+        await setDoc(doc(db, "assets", "rakutenNisa"), nisaHoldingsOriginal);
+        await setDoc(doc(db, "assets", "quickLinks"), { links: quickLinksData });
       } catch (e) {
         console.error("Firebase保存エラー: ", e);
+        const now = Date.now();
+        if (now - lastSaveErrorToastAt > 30000) {
+          lastSaveErrorToastAt = now;
+          showToast('⚠️ Firebaseへの保存に失敗しました（この端末には保存済み）');
+        }
       }
       updateDatalists();
     }
@@ -5793,6 +5870,11 @@
       if (!item || !item.ruleImage) { showToast('ルール画像は未登録です'); return; }
       if (!confirm('ルール画像を削除しますか？')) return;
       delete item.ruleImage;
+      const key = activeItemKey;
+      persistedRuleImageKeys.delete(key);
+      persistRuleImage(key).then(ok => {
+        if (!ok) showToast('⚠️ ルール画像の削除保存に失敗しました');
+      });
       saveData();
       renderRuleImage();
       showToast('ルール画像を削除しました');
@@ -5812,7 +5894,12 @@
           canvas.height = Math.max(1, Math.round(img.height * scale));
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
           appData[activeItemKey].ruleImage = canvas.toDataURL('image/jpeg', 0.82);
-          saveData();
+          const key = activeItemKey;
+          persistRuleImage(key).then(ok => {
+            if (ok) persistedRuleImageKeys.add(key);
+            saveData();
+            if (!ok) showToast('⚠️ ルール画像の保存に失敗しました（この端末には表示されます）');
+          });
           renderRuleImage();
           showToast('ルール画像を登録しました');
         };
