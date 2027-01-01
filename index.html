@@ -1835,6 +1835,11 @@
               <div id="asset-capture-container"></div>
               <div style="font-size:0.68rem; color:var(--text-sub); margin-top:4px;">ドラッグ＆ドロップ／貼り付け（最新1枚のみ）</div>
             </div>
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <input type="text" inputmode="numeric" id="input-capture-pl" class="form-control" placeholder="キャプチャの運用損益（例: -1197）" style="flex:1; min-width:0; font-size:0.75rem; padding:6px;">
+              <button type="button" class="btn-submit" style="background:#0f766e; padding:6px 10px; font-size:0.75rem; white-space:nowrap;" onclick="applyCaptureProfitLoss()">累計投資を合わせる</button>
+            </div>
+            <div style="font-size:0.68rem; color:var(--text-sub); margin-top:2px;">累計投資額 ＝ 現在評価額 − 運用損益 で自動修正</div>
           </div>
 
           </div>
@@ -6159,6 +6164,26 @@
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target && e.target.isContentEditable)) return;
       handleAssetCapturePaste(e);
     });
+    window.applyCaptureProfitLoss = async function() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      if (!item) return;
+      const raw = document.getElementById('input-capture-pl').value.trim();
+      if (raw === '') { showToast('キャプチャの運用損益を入力してください（例: -1197）'); return; }
+      const pl = parseFormattedNumber(raw);
+      const current = Number(item.current) || 0;
+      const oldCumulative = Number(item.cumulativeInvestment) || 0;
+      const newCumulative = current - pl;
+      if (newCumulative < 0) { showToast('⚠️ 累計投資額がマイナスになるため中止しました'); return; }
+      if (!confirm(`${item.name}\n現在評価額 ${current.toLocaleString()}円\n運用損益 ${pl.toLocaleString()}円\n累計投資額 ${oldCumulative.toLocaleString()}円 → ${newCumulative.toLocaleString()}円\n\nキャプチャに合わせて修正しますか？`)) return;
+      item.cumulativeInvestment = newCumulative;
+      item.captureProfitLoss = pl;
+      const cumInput = document.getElementById('input-cumulative-income');
+      if (cumInput) cumInput.value = formatNumberWithCommas(newCumulative);
+      await saveData();
+      renderSidebarMenu();
+      updateDashboard();
+      showToast(`累計投資額を ${newCumulative.toLocaleString()}円 に修正しました`);
+    };
     window.deleteAssetCapture = async function() {
       const item = activeItemKey ? appData[activeItemKey] : null;
       if (!item || !item.assetCapture) { showToast('キャプチャは未登録です'); return; }
