@@ -6091,6 +6091,11 @@
       if (!section || !c || !activeItemKey || !appData[activeItemKey]) return;
       const enabled = isAssetCaptureTarget(activeItemKey);
       section.style.display = enabled ? 'block' : 'none';
+      const plInput = document.getElementById('input-capture-pl');
+      if (plInput) {
+        const savedPl = appData[activeItemKey].captureProfitLoss;
+        plInput.value = (savedPl === undefined || savedPl === null) ? '' : savedPl;
+      }
       if (!enabled) { c.innerHTML = ''; return; }
       const capture = appData[activeItemKey].assetCapture;
       const image = capture && (capture.image || capture);
