@@ -1853,8 +1853,8 @@
             <input type="hidden" id="edit-history-index" value="-1">
             
             <div class="form-group">
-              <label for="input-amount" id="label-input-amount">金額</label>
-              <input type="text" inputmode="numeric" id="input-amount" class="form-control amount-input" required oninput="updateFlowField()">
+              <label for="input-amount"><span id="label-input-amount">金額</span> <span id="rakuten-auto-reflect-label" style="display:none; color:#0f766e; font-weight:bold;">(自動反映)</span></label>
+              <input type="text" inputmode="numeric" id="input-amount" class="form-control amount-input" required oninput="clearRakutenAutoReflectLabel(); updateFlowField()">
             </div>
 
             <div class="form-group" id="group-input-investment">
@@ -4987,6 +4987,7 @@
       document.getElementById('input-note').value = '';
       document.getElementById('btn-cancel-edit').style.display = 'none';
       updateDiffCalcDisplay();
+      if (typeof applyRakutenCsvAutoAmount === 'function') applyRakutenCsvAutoAmount();
     };
 
     window.deleteHistory = function(index) {
@@ -5381,7 +5382,9 @@
       };
       idx.currentUnit = header.indexOf('［単位］', idx.current);
       const typeMap = { '投資信託': 'trust', '国内株式': 'jp', '米国株式': 'us', '中国株式': 'cn' };
-      const result = { trust: [], jp: [], us: [], cn: [], totalEval: 0 };
+      const assetTotalRow = rows.find(r => String(r[0] || '').trim() === '資産合計');
+      const assetTotal = assetTotalRow ? parseFloat(String(assetTotalRow[1] || '').replace(/[^0-9.-]/g, '')) : NaN;
+      const result = { trust: [], jp: [], us: [], cn: [], totalEval: 0, assetTotal };
       for (let i = headerIndex + 1; i < rows.length; i++) {
         const r = rows[i];
         if (!r.length || r.every(c => !c)) continue;
@@ -5412,6 +5415,32 @@
       return result;
     }
 
+    function findRakutenSecuritiesItemKey() {
+      return Object.keys(appData).find(key => {
+        const name = String(appData[key].name || '');
+        return name.includes('楽天証券') && !name.toLowerCase().includes('ideco');
+      });
+    }
+    window.clearRakutenAutoReflectLabel = function() {
+      const label = document.getElementById('rakuten-auto-reflect-label');
+      if (label) label.style.display = 'none';
+      localStorage.removeItem('rakuten_csv_auto_amount');
+    };
+    function applyRakutenCsvAutoAmount() {
+      const raw = localStorage.getItem('rakuten_csv_auto_amount');
+      const label = document.getElementById('rakuten-auto-reflect-label');
+      if (!raw || !activeItemKey || activeItemKey !== findRakutenSecuritiesItemKey()) {
+        if (label) label.style.display = 'none';
+        return;
+      }
+      const amount = Number(raw);
+      if (!isNaN(amount)) {
+        document.getElementById('input-amount').value = formatNumberWithCommas(amount);
+        if (label) label.style.display = 'inline';
+        updateDiffCalcDisplay();
+      }
+    }
+
     window.handleRakutenCsvUpload = async function(event) {
       const file = event.target.files && event.target.files[0];
       event.target.value = '';
@@ -5431,7 +5460,9 @@
         nisaHoldingsOriginal.cn = parsed.cn;
         nisaHoldings = JSON.parse(JSON.stringify(nisaHoldingsOriginal));
         setNisaSort(currentNisaSortKey, currentNisaSortOrder);
+        if (!isNaN(parsed.assetTotal)) localStorage.setItem('rakuten_csv_auto_amount', String(Math.round(parsed.assetTotal)));
         await saveData();
+        applyRakutenCsvAutoAmount();
         showToast(`楽天CSVを取り込みました（${totalCount}銘柄・評価額合計 ¥${Math.round(parsed.totalEval).toLocaleString()}）`);
       } catch (e) {
         console.error('楽天CSV取り込みエラー:', e);
