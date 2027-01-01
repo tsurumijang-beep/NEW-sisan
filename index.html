@@ -1625,6 +1625,8 @@
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             <button class="btn-export" onclick="exportAllNisaToCSV()" style="font-size:0.7rem; padding:6px 12px; background:#3498db;"><i class="fa-solid fa-download"></i> CSV batch export</button>
             <button class="btn-export" onclick="openImportModal()" style="font-size:0.7rem; padding:6px 12px; background:var(--accent-orange);"><i class="fa-solid fa-file-import"></i> データ取り込み</button>
+            <button class="btn-export" onclick="document.getElementById('rakuten-csv-input').click()" style="font-size:0.7rem; padding:6px 12px; background:#0f766e;"><i class="fa-solid fa-file-csv"></i> CSV添付</button>
+            <input type="file" id="rakuten-csv-input" accept=".csv,text/csv" style="display:none" onchange="handleRakutenCsvUpload(event)">
             <button class="btn-export" onclick="openNisaAddModal()" style="font-size:0.7rem; padding:6px 12px; background:#27ae60;"><i class="fa-solid fa-plus"></i> 銘柄追加</button>
             <button class="btn-export" onclick="switchNav('dashboard')" style="font-size:0.7rem; padding:6px 12px;"><i class="fa-solid fa-arrow-left"></i> ダッシュボードへ戻る</button>
           </div>
@@ -1806,7 +1808,8 @@
           </div>
           <button type="button" class="btn-submit btn-danger" style="padding:6px; font-size:0.8rem;" onclick="deleteCurrentItem()">この項目を削除</button>
 
-          <div class="form-group" style="margin-top: 10px;">
+          <div style="display:flex; gap:10px; align-items:flex-start; margin-top:10px;">
+          <div class="form-group" style="flex:1; min-width:0;">
             <label for="input-issue-note" style="color: var(--primary-dark); font-weight: bold;"><i class="fa-solid fa-newspaper"></i> &lt;issue&gt; 主要ニュース・ブログ記事メモ</label>
             <textarea id="input-issue-note" class="form-control" rows="3" placeholder="例:&#10;・イラン・アメリカ戦争の長期化&#10;・入金 3万円反映"></textarea>
             
@@ -1818,6 +1821,22 @@
                 <i class="fa-solid fa-trash-can"></i> 内容削除
               </button>
             </div>
+          </div>
+          <div id="asset-capture-section" tabindex="0" onpaste="handleAssetCapturePaste(event)" style="display:none; flex:1; min-width:0;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-camera"></i> 最新キャプチャ</span>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-export" style="padding:2px 8px; font-size:0.65rem; background:#0f766e;" onclick="document.getElementById('asset-capture-input').click()"><i class="fa-solid fa-upload"></i> 登録・変更</button>
+                <button type="button" class="btn-export" style="padding:2px 8px; font-size:0.65rem; background:#e74c3c;" onclick="deleteAssetCapture()"><i class="fa-solid fa-trash-can"></i> 削除</button>
+                <input type="file" id="asset-capture-input" accept="image/*" style="display:none" onchange="handleAssetCaptureUpload(event)">
+              </div>
+            </div>
+            <div id="asset-capture-dropzone" ondragover="handleAssetCaptureDragOver(event)" ondragleave="handleAssetCaptureDragLeave(event)" ondrop="handleAssetCaptureDrop(event)" style="border:1px dashed #94a3b8; border-radius:8px; padding:8px; text-align:center;">
+              <div id="asset-capture-container"></div>
+              <div style="font-size:0.68rem; color:var(--text-sub); margin-top:4px;">画像をドラッグ＆ドロップ／貼り付け／ファイル選択（最新1枚のみ・旧画像は削除）</div>
+            </div>
+          </div>
+
           </div>
         </div>
 
@@ -2376,6 +2395,7 @@
       }
 
       await loadRuleImages();
+      await loadAssetCaptures();
       migrateGmoToCoincheck();
       migrateTotalRealized();
       initCharts();
@@ -2858,6 +2878,7 @@
       const backupData = {
         appData: strippedAppData(),
         ruleImages: collectRuleImages(),
+        ...(includeCaptures ? { assetCaptures: collectAssetCaptures() } : {}),
         nisaHoldingsOriginal: nisaHoldingsOriginal,
         quickLinksData: quickLinksData,
         surplusHeaders: surplusHeaders,
@@ -2985,7 +3006,7 @@
       let offset = 0;
       files.forEach(f => {
         const nameBytes = enc.encode(f.name);
-        const data = enc.encode(f.text);
+        const data = f.bytes ? f.bytes : enc.encode(f.text);
         const crc = crc32(data);
         const local = new DataView(new ArrayBuffer(30));
         local.setUint32(0, 0x04034b50, true);
@@ -3044,6 +3065,18 @@
       addCsv('余力資産計算一覧.csv', () => buildTableCSV('surplus-calc-table-body'));
       addCsv(`楽天NISA_保有銘柄一覧_${today}.csv`, () => buildNisaCSV());
       addCsv(`全資産_履歴ログ_${today}.csv`, () => buildAllHistoryCSV());
+      let assetCaptureCount = 0;
+      if (withCaptures) {
+        for (const [key, capture] of Object.entries(collectAssetCaptures())) {
+          const bytes = dataUrlToBytes(capture.image || capture);
+          if (!bytes) continue;
+          const itemName = (appData[key] && appData[key].name) || key;
+          const safeName = String(itemName).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_');
+          const captureDate = String(capture.updatedAt || today).slice(0, 10);
+          files.push({ name: `asset-captures/${safeName}_${captureDate}.jpg`, bytes });
+          assetCaptureCount++;
+        }
+      }
       const blob = makeZipBlob(files);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3053,7 +3086,7 @@
       a.click();
       document.body.removeChild(a);
       showToast(withCaptures
-        ? `一括抽出完了：${files.length}ファイル（キャプチャ${captureCount}枚付きJSON＋CSV）をZIPでダウンロードしました！`
+        ? `一括抽出完了：${files.length}ファイル（キャプチャ${captureCount + assetCaptureCount}枚付きJSON＋CSV）をZIPでダウンロードしました！`
         : `一括抽出完了：${files.length}ファイル（データのみJSON＋CSV）をZIPでダウンロードしました！`);
     };
 
@@ -3075,6 +3108,15 @@
             persistedRuleImageKeys.clear();
             await Promise.all(Object.keys(appData).map(async key => {
               if (await persistRuleImage(key) && appData[key].ruleImage) persistedRuleImageKeys.add(key);
+            }));
+            if (imported.assetCaptures) {
+              for (const key in imported.assetCaptures) {
+                if (appData[key]) appData[key].assetCapture = imported.assetCaptures[key];
+              }
+            }
+            persistedAssetCaptureKeys.clear();
+            await Promise.all(Object.keys(appData).map(async key => {
+              if (await persistAssetCapture(key) && appData[key].assetCapture) persistedAssetCaptureKeys.add(key);
             }));
             if (imported.nisaHoldingsOriginal) {
               nisaHoldingsOriginal = imported.nisaHoldingsOriginal;
@@ -3426,7 +3468,68 @@
     /* ルール画像は項目ごとの別ドキュメント(assets/ruleImage_<key>)に分離保存する。
        mainDataに埋め込むとFirestoreの1MiB/ドキュメント制限を超え、保存全体が失敗するため。 */
     const persistedRuleImageKeys = new Set();
+    const persistedAssetCaptureKeys = new Set();
     function ruleImageDocRef(key) { return doc(db, "assets", "ruleImage_" + key); }
+    function assetCaptureDocRef(key) { return doc(db, "assets", "capture_" + key); }
+    function collectAssetCaptures() {
+      const map = {};
+      for (const key in appData) if (appData[key].assetCapture) map[key] = appData[key].assetCapture;
+      return map;
+    }
+    async function persistAssetCapture(key) {
+      try {
+        if (appData[key] && appData[key].assetCapture) {
+          const capture = typeof appData[key].assetCapture === 'string'
+            ? { image: appData[key].assetCapture, updatedAt: new Date().toISOString() }
+            : appData[key].assetCapture;
+          appData[key].assetCapture = capture;
+          await setDoc(assetCaptureDocRef(key), { image: capture.image, updatedAt: capture.updatedAt || new Date().toISOString() });
+        } else {
+          await deleteDoc(assetCaptureDocRef(key));
+        }
+        return true;
+      } catch (e) {
+        console.error("資産キャプチャ保存エラー: ", e);
+        return false;
+      }
+    }
+    function cacheAssetCapturesLocal() {
+      try { localStorage.setItem('asset_captures', JSON.stringify(collectAssetCaptures())); } catch (e) {}
+    }
+    async function loadAssetCaptures() {
+      const embedded = collectAssetCaptures();
+      let migrated = false;
+      await Promise.all(Object.keys(appData).map(async key => {
+        try {
+          const snap = await getDoc(assetCaptureDocRef(key));
+          if (snap.exists() && snap.data().image) {
+            appData[key].assetCapture = { image: snap.data().image, updatedAt: snap.data().updatedAt || '' };
+            persistedAssetCaptureKeys.add(key);
+          } else if (embedded[key]) {
+            if (await persistAssetCapture(key)) {
+              persistedAssetCaptureKeys.add(key);
+              migrated = true;
+            }
+          }
+        } catch (e) {}
+      }));
+      if (!Object.keys(collectAssetCaptures()).length) {
+        try {
+          const cached = JSON.parse(localStorage.getItem('asset_captures') || '{}');
+          for (const key in cached) if (appData[key] && !appData[key].assetCapture) appData[key].assetCapture = cached[key];
+        } catch (e) {}
+      }
+      cacheAssetCapturesLocal();
+      if (migrated) saveData();
+    }
+    function dataUrlToBytes(dataUrl) {
+      const match = String(dataUrl || '').match(/^data:[^;]+;base64,(.+)$/);
+      if (!match) return null;
+      const binary = atob(match[1]);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
     function collectRuleImages() {
       const map = {};
       for (const key in appData) if (appData[key].ruleImage) map[key] = appData[key].ruleImage;
@@ -3438,6 +3541,7 @@
         const item = { ...appData[key] };
         // 別ドキュメントへ保存済みの画像だけmainDataから除去（未保存分は消失防止のため残す）
         if (persistedRuleImageKeys.has(key)) delete item.ruleImage;
+        if (persistedAssetCaptureKeys.has(key)) delete item.assetCapture;
         copy[key] = item;
       }
       return copy;
@@ -3493,6 +3597,7 @@
       try { localStorage.setItem('rakuten_nisa_holdings_data', JSON.stringify(nisaHoldingsOriginal)); } catch (e) {}
       try { localStorage.setItem('custom_quick_links_data', JSON.stringify(quickLinksData)); } catch (e) {}
       cacheRuleImagesLocal();
+      cacheAssetCapturesLocal();
       try {
         await setDoc(doc(db, "assets", "mainData"), stripped);
         await setDoc(doc(db, "assets", "rakutenNisa"), nisaHoldingsOriginal);
@@ -4737,6 +4842,7 @@
       updateDiffCalcDisplay();
       updateFlowField();
       renderRuleImage();
+      renderAssetCapture();
     };
 
     function renderItemCardPreview() {
@@ -5236,6 +5342,102 @@
     function isAmtLine(s) { return /^[+\-]?[\d,]+(\.\d+)?\s*(円|USD|HKD)$/.test(s); }
     function isAccountLine(s) { return s === '一般' || s === '特定' || s.includes('NISA'); }
     const NISA_ASSET_TYPES = ['国内株式', '米国株式', '中国株式', '投資信託'];
+
+
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [], field = '', quoted = false;
+      const src = String(text || '').replace(/^\uFEFF/, '');
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (quoted) {
+          if (ch === '"' && src[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') quoted = false;
+          else field += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ',') { row.push(field.trim()); field = ''; }
+        else if (ch === '\n') { row.push(field.trim()); rows.push(row); row = []; field = ''; }
+        else if (ch !== '\r') field += ch;
+      }
+      if (field.length || row.length) { row.push(field.trim()); rows.push(row); }
+      return rows;
+    }
+
+    function parseRakutenAssetBalanceCsv(text) {
+      const rows = parseCsvRows(text);
+      const detailIndex = rows.findIndex(r => r.some(c => String(c).includes('保有商品詳細')));
+      if (detailIndex < 0) throw new Error('保有商品詳細が見つかりません');
+      let headerIndex = -1;
+      for (let i = detailIndex + 1; i < rows.length; i++) {
+        if (rows[i].includes('種別') && rows[i].some(c => String(c).includes('時価評価額'))) { headerIndex = i; break; }
+      }
+      if (headerIndex < 0) throw new Error('保有商品詳細のヘッダーが見つかりません');
+      const header = rows[headerIndex];
+      const col = name => header.findIndex(c => String(c).includes(name));
+      const idx = {
+        type: col('種別'), code: col('銘柄コード'), name: header.indexOf('銘柄'), account: col('口座'),
+        qty: col('保有数量'), qtyUnit: header.indexOf('［単位］'), current: col('現在値'),
+        eval: col('時価評価額[円]'), rate: col('評価損益[％]')
+      };
+      idx.currentUnit = header.indexOf('［単位］', idx.current);
+      const typeMap = { '投資信託': 'trust', '国内株式': 'jp', '米国株式': 'us', '中国株式': 'cn' };
+      const result = { trust: [], jp: [], us: [], cn: [], totalEval: 0 };
+      for (let i = headerIndex + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r.length || r.every(c => !c)) continue;
+        if (String(r[0] || '').startsWith('■')) break;
+        const market = typeMap[r[idx.type]];
+        if (!market) continue;
+        const code = r[idx.code] || '';
+        const name = r[idx.name] || '';
+        const account = r[idx.account] || '';
+        let displayName = market === 'trust' ? name : `${code} ${name}`.trim();
+        if (account.includes('一般')) displayName += ' <span style="color: #dc2626; font-size: 0.7rem;">【一般】</span>';
+        else if (account.includes('特定')) displayName += ' 『特定口座』';
+        const qtyUnit = r[idx.qtyUnit] || '';
+        const currentUnit = r[idx.currentUnit] || '';
+        const evalText = r[idx.eval] || '-';
+        const rateNum = parseFloat(String(r[idx.rate] || '').replace(/[^0-9.+-]/g, ''));
+        const item = {
+          name: displayName,
+          qty: `${r[idx.qty] || '-'} ${qtyUnit}`.trim(),
+          price: `${r[idx.current] || '-'} ${currentUnit}`.trim(),
+          eval: evalText === '-' ? '-' : `${evalText} 円`,
+          rate: isNaN(rateNum) ? '-' : `${rateNum >= 0 ? '+' : ''}${rateNum.toFixed(1)}%`
+        };
+        result[market].push(item);
+        result.totalEval += parseFloat(String(evalText).replace(/[^0-9.-]/g, '')) || 0;
+      }
+      result.counts = { trust: result.trust.length, jp: result.jp.length, us: result.us.length, cn: result.cn.length };
+      return result;
+    }
+
+    window.handleRakutenCsvUpload = async function(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        let text = '';
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+        catch (e) { text = new TextDecoder('shift_jis').decode(buffer); }
+        if (!text.includes('保有商品詳細')) text = new TextDecoder('shift_jis').decode(buffer);
+        const parsed = parseRakutenAssetBalanceCsv(text);
+        const totalCount = parsed.counts.trust + parsed.counts.jp + parsed.counts.us + parsed.counts.cn;
+        if (!totalCount) throw new Error('保有商品が0件です');
+        nisaHoldingsOriginal.trust = parsed.trust;
+        nisaHoldingsOriginal.jp = parsed.jp;
+        nisaHoldingsOriginal.us = parsed.us;
+        nisaHoldingsOriginal.cn = parsed.cn;
+        nisaHoldings = JSON.parse(JSON.stringify(nisaHoldingsOriginal));
+        setNisaSort(currentNisaSortKey, currentNisaSortOrder);
+        await saveData();
+        showToast(`楽天CSVを取り込みました（${totalCount}銘柄・評価額合計 ¥${Math.round(parsed.totalEval).toLocaleString()}）`);
+      } catch (e) {
+        console.error('楽天CSV取り込みエラー:', e);
+        alert('楽天CSVの取り込みに失敗しました。assetbalance CSVか確認してください。');
+      }
+    };
 
     window.processDataImport = function() {
       const rawText = document.getElementById('import-textarea').value.trim();
@@ -5842,6 +6044,102 @@
       renderMonthlyPlanCard();
       const ok = await persistSurplusData({ monthlyPlan: null });
       showToast(ok ? '自動計算の一覧に戻しました。' : '自動計算に戻しましたが、Firebaseへの反映に失敗しました。');
+    };
+
+
+    /* ===== 資産キャプチャ（全資産共通・最新1枚のみ） ===== */
+    function isAssetCaptureTarget(key) { return !!appData[key]; }
+    function renderAssetCapture() {
+      const section = document.getElementById('asset-capture-section');
+      const c = document.getElementById('asset-capture-container');
+      if (!section || !c || !activeItemKey || !appData[activeItemKey]) return;
+      const enabled = isAssetCaptureTarget(activeItemKey);
+      section.style.display = enabled ? 'block' : 'none';
+      if (!enabled) { c.innerHTML = ''; return; }
+      const capture = appData[activeItemKey].assetCapture;
+      const image = capture && (capture.image || capture);
+      if (image) {
+        const updated = capture.updatedAt ? String(capture.updatedAt).slice(0, 10) : '';
+        c.innerHTML = `<img src="${image}" onclick="openAssetCaptureFullscreen()" style="width:100%; max-height:260px; object-fit:contain; border:1px solid #e2e8f0; border-radius:8px; cursor:zoom-in; background:#fff;">
+          <div style="font-size:0.68rem; color:var(--text-sub); margin-top:2px;">最新キャプチャ${updated ? `（${updated}）` : ''}・クリックで全画面表示</div>`;
+      } else {
+        c.innerHTML = '<div style="font-size:0.72rem; color:var(--text-sub); padding:10px;">キャプチャは未登録です</div>';
+      }
+    }
+    window.openAssetCaptureFullscreen = function() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      const image = item && item.assetCapture && (item.assetCapture.image || item.assetCapture);
+      if (!image) return;
+      document.getElementById('rule-image-full').src = image;
+      document.getElementById('rule-image-modal').classList.add('active');
+    };
+    async function saveAssetCaptureFile(file) {
+      if (!file || !String(file.type || '').startsWith('image/') || !activeItemKey || !isAssetCaptureTarget(activeItemKey)) return;
+      const key = activeItemKey;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxDim = 1600;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          appData[key].assetCapture = { image: canvas.toDataURL('image/jpeg', 0.85), updatedAt: new Date().toISOString() };
+          const ok = await persistAssetCapture(key);
+          if (ok) persistedAssetCaptureKeys.add(key);
+          cacheAssetCapturesLocal();
+          await saveData();
+          renderAssetCapture();
+          showToast(ok ? '最新キャプチャを登録しました（旧画像は削除）' : '⚠️ キャプチャ保存に失敗しました（この端末には表示されます）');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    window.handleAssetCaptureUpload = function(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      saveAssetCaptureFile(file);
+    };
+    window.handleAssetCaptureDragOver = function(e) {
+      e.preventDefault();
+      e.currentTarget.style.borderColor = '#0f766e';
+      e.currentTarget.style.background = '#f0fdfa';
+    };
+    window.handleAssetCaptureDragLeave = function(e) {
+      e.currentTarget.style.borderColor = '#94a3b8';
+      e.currentTarget.style.background = '';
+    };
+    window.handleAssetCaptureDrop = function(e) {
+      e.preventDefault();
+      handleAssetCaptureDragLeave(e);
+      saveAssetCaptureFile(e.dataTransfer.files && e.dataTransfer.files[0]);
+    };
+    window.handleAssetCapturePaste = function(e) {
+      const file = [...(e.clipboardData.files || [])].find(f => String(f.type).startsWith('image/'));
+      if (file) { e.preventDefault(); saveAssetCaptureFile(file); }
+    };
+    document.addEventListener('paste', function(e) {
+      const editView = document.getElementById('view-edit-item');
+      const tag = e.target && e.target.tagName;
+      if (!editView || !editView.classList.contains('active') || !activeItemKey || !isAssetCaptureTarget(activeItemKey)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target && e.target.isContentEditable)) return;
+      handleAssetCapturePaste(e);
+    });
+    window.deleteAssetCapture = async function() {
+      const item = activeItemKey ? appData[activeItemKey] : null;
+      if (!item || !item.assetCapture) { showToast('キャプチャは未登録です'); return; }
+      if (!confirm('最新キャプチャを削除しますか？')) return;
+      const key = activeItemKey;
+      delete item.assetCapture;
+      persistedAssetCaptureKeys.delete(key);
+      const ok = await persistAssetCapture(key);
+      cacheAssetCapturesLocal();
+      await saveData();
+      renderAssetCapture();
+      showToast(ok ? 'キャプチャを削除しました' : '⚠️ キャプチャ削除保存に失敗しました');
     };
 
     /* ===== ルール画像（項目ごとに登録・全画面表示） ===== */
