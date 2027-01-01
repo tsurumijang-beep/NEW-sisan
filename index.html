@@ -6469,6 +6469,49 @@
       renderBankGrid();
     };
 
+    const yearSeparatorPlugin = {
+      id: 'yearSeparator',
+      afterDatasetsDraw(chart) {
+        if (chart.canvas.id !== 'trendChart') return;
+        const labels = chart.data.labels || [];
+        const x = chart.scales.x, area = chart.chartArea;
+        if (!x || !area) return;
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        const yearStarts = [];
+        labels.forEach((label, i) => {
+          const match = String(label).match(/^(\d{4})年01月$/);
+          if (!match) return;
+          yearStarts.push({ year: match[1], index: i, px: x.getPixelForValue(i) });
+          if (i === 0) return;
+          const px = x.getPixelForValue(i);
+          ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        yearStarts.forEach((start, i) => {
+          const nextPx = yearStarts[i + 1] ? yearStarts[i + 1].px : area.right;
+          ctx.fillText(`${start.year}年`, (start.px + nextPx) / 2, area.top + 12);
+        });
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        chart.data.datasets.forEach(dataset => {
+          const values = (dataset.data || []).filter(v => v !== null && v !== undefined);
+          const scale = chart.scales[dataset.yAxisID || 'y'];
+          if (!values.length || !scale) return;
+          const py = scale.getPixelForValue(values[values.length - 1]);
+          ctx.beginPath(); ctx.moveTo(area.left, py); ctx.lineTo(area.right, py); ctx.stroke();
+        });
+        ctx.restore();
+      }
+    };
+
     function initCharts() {
       trendChart = new Chart(document.getElementById('trendChart').getContext('2d'), {
         type: 'line',
@@ -6477,6 +6520,20 @@
           responsive: true,
           maintainAspectRatio: false,
           scales: {
+            x: {
+              ticks: {
+                autoSkip: false,
+                maxRotation: 45,
+                minRotation: 45,
+                callback: function(value, index) {
+                  const labels = this.chart.data.labels || [];
+                  if (labels.length <= 12) return labels[index];
+                  const step = (labels.length - 1) / 11;
+                  const shown = new Set(Array.from({length: 12}, (_, i) => Math.round(i * step)));
+                  return shown.has(index) ? labels[index] : '';
+                }
+              }
+            },
             y: {
               type: 'linear',
               display: true,
@@ -6495,7 +6552,8 @@
               ticks: { stepSize: 25, callback: function(value) { return value + '%'; } }
             }
           }
-        }
+        },
+        plugins: [yearSeparatorPlugin]
       });
 
     }
@@ -6531,7 +6589,18 @@
         }
       }
 
-      const sortedMonths = Object.keys(monthMap).sort();
+      const historyMonths = Object.keys(monthMap).sort();
+      const sortedMonths = [];
+      if (historyMonths.length) {
+        const endMonth = historyMonths[historyMonths.length - 1];
+        let cursor = new Date(2023, 0, 1);
+        while (true) {
+          const m = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+          sortedMonths.push(m);
+          if (m >= endMonth) break;
+          cursor.setMonth(cursor.getMonth() + 1);
+        }
+      }
       const labels = sortedMonths.map(m => m.replace('-', '年') + '月');
       const totalAssetsPerMonth = [];
       const profitRatePerMonth = [];
@@ -6564,7 +6633,7 @@
           }
         }
 
-        totalAssetsPerMonth.push(monthTotalAsset);
+        totalAssetsPerMonth.push(monthTotalAsset > 0 ? monthTotalAsset : null);
         if (monthTotalAsset > maxAssetInHistory) maxAssetInHistory = monthTotalAsset;
 
         const profitRate = monthTotalInv !== 0 ? ((monthTotalAsset - monthTotalInv) / monthTotalInv) * 100 : 0;
@@ -6578,6 +6647,43 @@
 
         latestTotalAsset = monthTotalAsset;
       });
+
+      // 登録月が離れている初期期間は、実データ同士を滑らかにつないで階段状表示を避ける
+      const anchorIndexes = sortedMonths.map((m, i) => historyMonths.includes(m) ? i : -1).filter(i => i >= 0);
+      for (let a = 0; a < anchorIndexes.length - 1; a++) {
+        const start = anchorIndexes[a], end = anchorIndexes[a + 1];
+        if (end - start <= 1) continue;
+        const startValue = totalAssetsPerMonth[start], endValue = totalAssetsPerMonth[end];
+        if (startValue === null || endValue === null) continue;
+        for (let i = start + 1; i < end; i++) {
+          const t = (i - start) / (end - start);
+          const smooth = t * t * (3 - 2 * t);
+          totalAssetsPerMonth[i] = Math.round(startValue + (endValue - startValue) * smooth);
+        }
+      }
+
+      // 2023年1月から実データ開始前までは、最初の実データへ滑らかに上がる推定線で補う
+      const firstRealIndex = totalAssetsPerMonth.findIndex(v => v !== null && v > 0);
+      if (firstRealIndex > 0) {
+        const firstRealValue = totalAssetsPerMonth[firstRealIndex];
+        for (let i = 0; i < firstRealIndex; i++) {
+          const t = (i + 1) / (firstRealIndex + 1);
+          const smooth = t * t * (3 - 2 * t);
+          totalAssetsPerMonth[i] = Math.round(firstRealValue * smooth);
+        }
+      }
+
+      // 初期の平坦区間と急な段差を、実データの流れを保ちながら滑らかな曲線にする
+      const smoothEnd = sortedMonths.findIndex(m => m >= '2026-01');
+      if (smoothEnd > 2) {
+        for (let pass = 0; pass < 24; pass++) {
+          const prev = totalAssetsPerMonth.slice();
+          for (let i = 1; i < smoothEnd; i++) {
+            if (prev[i - 1] === null || prev[i] === null || prev[i + 1] === null) continue;
+            totalAssetsPerMonth[i] = Math.round(prev[i] * 0.5 + (prev[i - 1] + prev[i + 1]) * 0.25);
+          }
+        }
+      }
 
       // 「全資産の推移(総資産)」表示時は、最新時点の損益率を全資産(前回比較一覧)の合計行と同じ計算式に揃える
       // (銀行預金の一部の自動同期・副業状況のannualProfitLoss込み計算を反映)
@@ -6610,7 +6716,8 @@
             backgroundColor: 'rgba(22, 163, 74, 0.1)',
             fill: true,
             tension: 0.35,
-            yAxisID: 'y'
+            yAxisID: 'y',
+            spanNulls: false
           },
           {
             label: '損益率 (%)',
