@@ -6186,6 +6186,7 @@
       if (cumInput) cumInput.value = formatNumberWithCommas(newCumulative);
       await saveData();
       renderSidebarMenu();
+      openItemEdit(activeItemKey);
       updateDashboard();
       showToast(`累計投資額を ${newCumulative.toLocaleString()}円 に修正しました`);
     };
